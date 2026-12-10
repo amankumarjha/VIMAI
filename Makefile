@@ -11,49 +11,19 @@ SECURITY_OPT_FLAG := $(if $(filter 1,$(IS_PODMAN)),--security-opt label=disable,
 HOST_HOME_ENV     := $(if $(HOME),-e VIMAI_HOST_HOME="$(HOME)",)
 HOST_HOME_MOUNT   := $(if $(and $(HOME),$(filter-out $(CURDIR),$(HOME))),-v "$(HOME):$(HOME)",)
 DEV_IMAGE       := vimai-dev-env
-DEV_CONTAINER   := vimai-dev
 PROD_IMAGE      := vimai:prod
 PROD_CONTAINER  := vimai-prod
 
-.PHONY: build run prod test check dev dev-build shell clean-dev clean-prod clean
-
-# ── Clean up any leftover dev containers + dangling images ────────────────────
-clean-dev:
-	@echo "→ Removing any existing '$(DEV_CONTAINER)' container..."
-	@$(RUNTIME) rm -f $(DEV_CONTAINER) && echo "  Removed." || echo "  None found, skipping."
-	@echo "→ Removing dangling images..."
-	@$(RUNTIME) image prune -f
+.PHONY: build prod test check dev dev-build shell clean-prod clean
 
 # ── Clean up any leftover prod containers ──────────────────────────────────────
 clean-prod:
 	@echo "→ Removing any existing '$(PROD_CONTAINER)' container..."
 	@$(RUNTIME) rm -f $(PROD_CONTAINER) && echo "  Removed." || echo "  None found, skipping."
 
-clean: clean-dev clean-prod
-
-# ── Dev: live-reload inside container (no local Rust needed) ──────────────────
-dev: clean-dev dev-build
-	$(RUNTIME) run --rm -it \
-		--name $(DEV_CONTAINER) \
-		--network=host \
-		$(USERNS_FLAG) \
-		$(USER_FLAG) \
-		$(SECURITY_OPT_FLAG) \
-		-e HOME=/tmp/vimai-home \
-		$(HOST_HOME_ENV) \
-		-e TERM=xterm-256color \
-		-e COLORTERM=truecolor \
-		-e OPENAI_API_KEY=$${OPENAI_API_KEY:-} \
-		-e OPENAI_BASE_URL=$${OPENAI_BASE_URL:-} \
-		-e OPENAI_MODEL=$${OPENAI_MODEL:-} \
-		-e OPENAI_MODEL_PROVIDER=$${OPENAI_MODEL_PROVIDER:-} \
-		-e VIMAI_WORKSPACE_NAME=$(notdir $(CURDIR)) \
-		$(HOST_HOME_MOUNT) \
-		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
-		-v vimai-cargo-cache:/usr/local/cargo/registry \
-		-v vimai-target-cache:$(CURDIR)/target \
-		-w $(CURDIR) \
-		$(DEV_IMAGE)
+clean: clean-prod
+	@echo "→ Removing dangling images..."
+	@$(RUNTIME) image prune -f
 
 dev-build:
 	$(RUNTIME) build --target dev -t $(DEV_IMAGE) .
@@ -82,7 +52,7 @@ build:
 	$(RUNTIME) build --target prod -t $(PROD_IMAGE) .
 
 # ── Run the production image ──────────────────────────────────────────────────
-run: clean-prod build
+dev: clean-prod build
 	$(RUNTIME) run --rm -it \
 		--name $(PROD_CONTAINER) \
 		--network=host \
@@ -103,7 +73,7 @@ run: clean-prod build
 		-w $(CURDIR) \
 		$(PROD_IMAGE)
 
-prod: run
+prod: dev
 
 # ── Run tests inside container ────────────────────────────────────────────────
 test:
