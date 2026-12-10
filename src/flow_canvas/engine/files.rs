@@ -143,8 +143,4 @@ impl AgentFlowCanvas {
             }
         }
     }
-
-    pub fn cycle_python_file_or_toggle(&mut self) {
-        self.cycle_file_or_toggle();
-    }
 }

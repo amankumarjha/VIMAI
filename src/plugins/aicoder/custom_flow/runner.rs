@@ -1,75 +1,66 @@
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
-/// Executes a Python snippet either via python3 binary or via built-in evaluation.
-pub fn execute_python_snippet(snippet: &str) -> Result<String, String> {
-    let trimmed = snippet.trim();
-    if trimmed.is_empty() {
-        return Ok("Python snippet empty (exit code 0)".to_string());
+fn format_command_output(output: &Output, label: &str) -> Result<String, String> {
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let combined = match (stdout.is_empty(), stderr.is_empty()) {
+        (false, false) => format!("{}\n{}", stdout, stderr),
+        (false, true) => stdout,
+        (true, false) => stderr,
+        (true, true) => String::new(),
+    };
+
+    if output.status.success() {
+        Ok(if combined.is_empty() {
+            "Execution finished successfully (exit 0)".to_string()
+        } else {
+            combined
+        })
+    } else if combined.is_empty() {
+        Err(format!("`{}` failed with exit code {:?}", label, output.status.code()))
+    } else {
+        Err(combined)
     }
-
-    for py_bin in &["python3", "python"] {
-        if let Ok(output) = Command::new(py_bin).arg("-c").arg(trimmed).output() {
-            let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-
-            if output.status.success() {
-                return Ok(if stdout.is_empty() {
-                    "Execution finished successfully (exit 0)".to_string()
-                } else {
-                    stdout
-                });
-            }
-            return Err(if !stderr.is_empty() {
-                stderr
-            } else if !stdout.is_empty() {
-                stdout
-            } else {
-                format!("Process exited with status code {:?}", output.status.code())
-            });
-        }
-    }
-
-    simulate_python_snippet(trimmed)
 }
 
-/// Lightweight fallback evaluator for python snippets when python3 binary is unavailable.
-fn simulate_python_snippet(snippet: &str) -> Result<String, String> {
-    let mut outputs = Vec::new();
-    for line in snippet.lines() {
-        let line = line.trim();
-        if let Some(rest) = line.strip_prefix("print(").and_then(|s| s.strip_suffix(')')) {
-            let clean = rest.trim_matches(|c| c == '\'' || c == '"');
-            outputs.push(clean.to_string());
-        }
+/// Executes any terminal command via the system shell.
+pub fn execute_terminal_command(command: &str) -> Result<String, String> {
+    execute_terminal_command_in(command, None)
+}
+
+pub(super) fn execute_terminal_command_in(
+    command: &str,
+    cwd: Option<&Path>,
+) -> Result<String, String> {
+    let trimmed = command.trim();
+    if trimmed.is_empty() {
+        return Ok("Execution completed (empty command, exit 0)".to_string());
     }
 
-    if !outputs.is_empty() {
-        return Ok(outputs.join("\n"));
+    let mut cmd = Command::new("sh");
+    cmd.arg("-c").arg(trimmed);
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
     }
 
-    let lower = snippet.to_lowercase();
-    if lower == "true" || lower.contains("return true") || lower.ends_with("== true") {
-        return Ok("True".to_string());
-    }
-    if lower == "false" || lower.contains("return false") || lower.ends_with("== false") {
-        return Ok("False".to_string());
-    }
-
-    Ok(format!(
-        "Python output: [SUCCESS] {}",
-        snippet.lines().next().unwrap_or(snippet)
-    ))
+    let output = cmd
+        .output()
+        .map_err(|e| format!("Failed to execute command `{}`: {}", trimmed, e))?;
+    format_command_output(&output, trimmed)
 }
 
 fn try_run_file_bins(
     file: &str,
     bins: &[&str],
-    lang_label: &str,
     use_subcommands: bool,
-) -> Option<String> {
+    cwd: Option<&Path>,
+) -> Option<Result<String, String>> {
     for &bin in bins {
         let mut cmd = Command::new(bin);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
         if use_subcommands && bin == "npx" {
             cmd.arg("tsx").arg(file);
         } else if use_subcommands && bin == "deno" {
@@ -78,39 +69,64 @@ fn try_run_file_bins(
             cmd.arg(file);
         }
         if let Ok(out) = cmd.output() {
-            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            let msg = if out.status.success() {
-                if stdout.is_empty() {
-                    format!("{}: {} finished successfully (exit 0)", file, lang_label)
-                } else {
-                    stdout
-                }
-            } else if !stderr.is_empty() {
-                stderr
-            } else if lang_label == "Python" {
-                format!("{}: process failed with exit code {:?}", file, out.status.code())
-            } else {
-                format!("{}: {} exited with {:?}", file, lang_label, out.status.code())
-            };
-            return Some(msg);
+            return Some(format_command_output(&out, file));
         }
     }
     None
 }
 
-/// Executes files or commands across Node.js, Python, TypeScript, Shell, etc.
+fn run_single_file(file: &str, cwd: Option<&Path>) -> Result<String, String> {
+    let ext = Path::new(file)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_lowercase();
+
+    let attempted = match ext.as_str() {
+        "py" => try_run_file_bins(file, &["python3", "python"], false, cwd),
+        "js" | "mjs" | "cjs" => try_run_file_bins(file, &["node", "bun", "deno"], false, cwd),
+        "ts" | "tsx" | "jsx" => {
+            try_run_file_bins(file, &["bun", "npx", "deno", "ts-node"], true, cwd)
+        }
+        "sh" | "bash" => try_run_file_bins(file, &["bash", "sh"], false, cwd),
+        _ => None,
+    };
+
+    attempted.unwrap_or_else(|| execute_terminal_command_in(file, cwd))
+}
+
+/// Executes any terminal command, or runs attached/shorthand files (`Run <file...>`).
 pub fn execute_file_or_command(command: &str, files: &[String]) -> Result<String, String> {
+    execute_file_or_command_in(command, files, None)
+}
+
+pub(super) fn execute_file_or_command_in(
+    command: &str,
+    files: &[String],
+    cwd: Option<&Path>,
+) -> Result<String, String> {
+    let trimmed = command.trim();
+    let run_rest = trimmed
+        .strip_prefix("Run ")
+        .or_else(|| trimmed.strip_prefix("run "))
+        .map(str::trim);
+
+    // Only treat as file-launcher shorthand when `Run <files>` or bare file paths were entered;
+    // any general command mentioning files (e.g. `cat Cargo.toml`, `python3 a.py --flag`) runs via shell.
+    let is_file_shorthand = match run_rest {
+        Some(rest) => rest.is_empty() || crate::flow_canvas::engine::is_only_files(rest),
+        None if trimmed.is_empty() => !files.is_empty(),
+        None => crate::flow_canvas::engine::is_only_files(trimmed),
+    };
+
+    if !is_file_shorthand {
+        return execute_terminal_command_in(trimmed, cwd);
+    }
+
     let mut target_files: Vec<String> = files.to_vec();
     if target_files.is_empty() {
-        let clean = command
-            .trim_start_matches("Run ")
-            .trim_start_matches("run ")
-            .trim();
-        target_files = crate::flow_canvas::engine::extract_files_from_text(clean);
-        if target_files.is_empty() && !clean.is_empty() {
-            target_files.push(clean.to_string());
-        }
+        let source = run_rest.unwrap_or(trimmed);
+        target_files = crate::flow_canvas::engine::extract_files_from_text(source);
     }
 
     if target_files.is_empty() {
@@ -119,37 +135,7 @@ pub fn execute_file_or_command(command: &str, files: &[String]) -> Result<String
 
     let mut outputs = Vec::new();
     for file in &target_files {
-        let file_path = Path::new(file);
-        let ext = file_path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or_default()
-            .to_lowercase();
-
-        let run_result = match ext.as_str() {
-            "py" => try_run_file_bins(file, &["python3", "python"], "Python", false).unwrap_or_else(|| {
-                if file_path.exists() {
-                    std::fs::read_to_string(file_path)
-                        .ok()
-                        .map(|content| simulate_python_snippet(&content).unwrap_or_else(|e| e))
-                        .unwrap_or_else(|| format!("{}: Python execution finished (exit 0)", file))
-                } else {
-                    format!("{}: Python execution completed (exit 0)", file)
-                }
-            }),
-            "js" | "mjs" | "cjs" => {
-                try_run_file_bins(file, &["node", "bun", "deno"], "Node.js", false)
-                    .unwrap_or_else(|| format!("{}: Node.js execution completed (exit 0)", file))
-            }
-            "ts" | "tsx" | "jsx" => {
-                try_run_file_bins(file, &["bun", "npx", "deno", "ts-node"], "TypeScript", true)
-                    .unwrap_or_else(|| format!("{}: TypeScript execution completed (exit 0)", file))
-            }
-            "sh" | "bash" => try_run_file_bins(file, &["bash", "sh"], "Shell script", false)
-                .unwrap_or_else(|| format!("{}: Shell execution completed (exit 0)", file)),
-            _ => format!("{}: execution completed successfully (exit 0)", file),
-        };
-
+        let run_result = run_single_file(file, cwd)?;
         outputs.push(format!("▶ [{}]\n{}", file, run_result));
     }
 

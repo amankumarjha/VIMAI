@@ -127,6 +127,16 @@ fn test_double_click_card_add_prompt_and_multiple_files_across_languages() {
     assert!(second_tab.starts_with("Run "));
     canvas.handle_key(KeyCode::Esc, KeyModifiers::empty());
     assert!(!canvas.is_editing());
+
+    // 5. Toggling a card to Program and editing with any terminal command preserves Program
+    canvas.handle_key(KeyCode::Char('t'), KeyModifiers::empty());
+    assert_eq!(canvas.selected_card().unwrap().payload_kind, vimai::flow_canvas::card::CardPayloadKind::Program);
+    canvas.start_editing_selected();
+    canvas.edit_input = "echo hello | tr a-z A-Z".to_string();
+    canvas.handle_key(KeyCode::Enter, KeyModifiers::empty());
+    let updated3 = canvas.get_card("spec").unwrap();
+    assert_eq!(updated3.prompt, "echo hello | tr a-z A-Z");
+    assert_eq!(updated3.payload_kind, vimai::flow_canvas::card::CardPayloadKind::Program);
 }
 
 #[test]

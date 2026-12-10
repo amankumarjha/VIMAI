@@ -19,7 +19,7 @@ fn test_flow_rename_and_spacebar_collapsible_like_folder() {
     let flow1_name = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
 
     plugin.custom_flow_workflow.new_flow();
-    plugin.custom_flow_workflow.add_loop_card("flow 2 loop", CardPayloadKind::Python);
+    plugin.custom_flow_workflow.add_loop_card("flow 2 loop", CardPayloadKind::Program);
     let flow2_name = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
 
     plugin.custom_flow_workflow.refresh_saved_flows();

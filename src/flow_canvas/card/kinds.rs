@@ -131,8 +131,8 @@ impl CardKind {
 pub enum CardPayloadKind {
     #[default]
     Prompt,
+    #[serde(alias = "Python")]
     Program,
-    Python,
 }
 
 impl CardPayloadKind {
@@ -140,7 +140,6 @@ impl CardPayloadKind {
         match self {
             CardPayloadKind::Prompt => "Prompt",
             CardPayloadKind::Program => "Program",
-            CardPayloadKind::Python => "Python",
         }
     }
 
@@ -148,24 +147,13 @@ impl CardPayloadKind {
         match self {
             CardPayloadKind::Prompt => "[PROMPT]",
             CardPayloadKind::Program => "[PROG]",
-            CardPayloadKind::Python => "[PYTHON]",
         }
     }
 
     pub fn toggle(&self) -> Self {
         match self {
             CardPayloadKind::Prompt => CardPayloadKind::Program,
-            CardPayloadKind::Program | CardPayloadKind::Python => CardPayloadKind::Prompt,
-        }
-    }
-
-    pub fn toggle_for_kind(&self, kind: CardKind) -> Self {
-        match kind {
-            CardKind::Condition | CardKind::Loop => match self {
-                CardPayloadKind::Prompt => CardPayloadKind::Python,
-                CardPayloadKind::Python | CardPayloadKind::Program => CardPayloadKind::Prompt,
-            },
-            CardKind::Task => self.toggle(),
+            CardPayloadKind::Program => CardPayloadKind::Prompt,
         }
     }
 }

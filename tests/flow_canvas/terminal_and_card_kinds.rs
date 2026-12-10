@@ -79,11 +79,11 @@ fn test_flow_canvas_condition_and_loop_cards_creation_and_toggles() {
 
     let mut canvas = AgentFlowCanvas::new_empty();
 
-    // 1. Add Condition card with Python payload
-    let cond_id = canvas.add_condition_card("x > 10", CardPayloadKind::Python);
+    // 1. Add Condition card with Program payload
+    let cond_id = canvas.add_condition_card("x > 10", CardPayloadKind::Program);
     let cond_card = canvas.get_card(&cond_id).unwrap();
     assert_eq!(cond_card.card_kind, CardKind::Condition);
-    assert_eq!(cond_card.payload_kind, CardPayloadKind::Python);
+    assert_eq!(cond_card.payload_kind, CardPayloadKind::Program);
     assert_eq!(cond_card.card_kind.badge(), "[IF]");
     assert!(cond_card.is_condition());
     assert!(!cond_card.is_loop());
@@ -137,31 +137,31 @@ fn test_flow_canvas_payload_toggle_for_condition_and_loop() {
 
     let mut canvas = AgentFlowCanvas::new_empty();
 
-    // 1. Condition card: payload toggles between Prompt and Python!
+    // 1. Condition card: payload toggles between Prompt and Program!
     let cond_id = canvas.add_condition_card("data != None", CardPayloadKind::Prompt);
     canvas.selected_card_id = Some(cond_id.clone());
     assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Prompt);
 
-    // Press 't' toggles Prompt -> Python
+    // Press 't' toggles Prompt -> Program
     canvas.handle_key(KeyCode::Char('t'), KeyModifiers::empty());
-    assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Program);
 
-    // Press 't' toggles Python -> Prompt
+    // Press 't' toggles Program -> Prompt
     canvas.handle_key(KeyCode::Char('t'), KeyModifiers::empty());
     assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Prompt);
 
-    // 2. Loop card: payload toggles between Prompt and Python!
-    let loop_id = canvas.add_loop_card("for x in items:", CardPayloadKind::Python);
+    // 2. Loop card: payload toggles between Prompt and Program!
+    let loop_id = canvas.add_loop_card("for x in 1 2; do echo $x; done", CardPayloadKind::Program);
     canvas.selected_card_id = Some(loop_id.clone());
-    assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Program);
 
-    // Press 't' toggles Python -> Prompt
+    // Press 't' toggles Program -> Prompt
     canvas.handle_key(KeyCode::Char('t'), KeyModifiers::empty());
     assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Prompt);
 
-    // Press 't' toggles Prompt -> Python
+    // Press 't' toggles Prompt -> Program
     canvas.handle_key(KeyCode::Char('t'), KeyModifiers::empty());
-    assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(canvas.selected_card().unwrap().payload_kind, CardPayloadKind::Program);
 
     // 3. Task card: payload toggles between Prompt and Program
     let task_id = canvas.add_custom_card_with_kind("echo hello", CardKind::Task, CardPayloadKind::Prompt);
@@ -178,7 +178,7 @@ fn test_flow_canvas_render_shows_condition_and_loop_badges() {
     use vimai::flow_canvas::card::CardPayloadKind;
 
     let mut canvas = AgentFlowCanvas::new_empty();
-    canvas.add_condition_card("check_coverage > 90", CardPayloadKind::Python);
+    canvas.add_condition_card("test -f Cargo.toml", CardPayloadKind::Program);
     canvas.add_loop_card("Iterate test suite", CardPayloadKind::Prompt);
 
     let area = Rect::new(0, 0, 140, 35);
@@ -189,7 +189,7 @@ fn test_flow_canvas_render_shows_condition_and_loop_badges() {
     assert!(full_text.contains("Loop 2"));
     assert!(full_text.contains("[IF]"));
     assert!(full_text.contains("[LOOP]"));
-    assert!(full_text.contains("[PYTHON]"));
+    assert!(full_text.contains("[PROG]"));
     assert!(full_text.contains("[PROMPT]"));
 }
 

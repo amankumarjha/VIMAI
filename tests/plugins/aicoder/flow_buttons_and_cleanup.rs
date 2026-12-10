@@ -42,8 +42,8 @@ fn aicoder_add_flow_button_creates_multiple_flows_on_multiple_clicks() {
     assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 3, "Second flow starts with 3 default tasks");
 
     // Flow 2: Add two cards
-    plugin.custom_flow_workflow.add_loop_card("flow 2 loop", CardPayloadKind::Python);
-    plugin.custom_flow_workflow.add_condition_card("flow 2 cond", CardPayloadKind::Python);
+    plugin.custom_flow_workflow.add_loop_card("flow 2 loop", CardPayloadKind::Program);
+    plugin.custom_flow_workflow.add_condition_card("flow 2 cond", CardPayloadKind::Program);
     assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 5);
 
     // Third click on [1] Flow button MUST create a third flow!
@@ -100,7 +100,7 @@ fn aicoder_add_flow_explicit_option_buttons_create_and_switch_flows() {
     assert_ne!(flow1_name, flow2_name);
 
     // Add card to flow 2
-    plugin.custom_flow_workflow.add_loop_card("loop b", CardPayloadKind::Python);
+    plugin.custom_flow_workflow.add_loop_card("loop b", CardPayloadKind::Program);
 
     // Reset to [1] Flow to test navigation down from top
     plugin.handle_key(KeyCode::Char('1'), KeyModifiers::empty(), &cfg);

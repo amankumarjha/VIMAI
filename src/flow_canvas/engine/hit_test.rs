@@ -35,7 +35,7 @@ impl AgentFlowCanvas {
                 let action = match idx {
                     0 => {
                         if self.start_editing_selected() {
-                            CanvasAction::StatusMessage("Editing card: write prompt or choose python file (<Enter> save, <Tab> .py, <Esc> cancel)".to_string())
+                            CanvasAction::StatusMessage(super::editing::EDIT_CARD_STATUS.to_string())
                         } else {
                             CanvasAction::StatusMessage("Select a card to edit.".to_string())
                         }

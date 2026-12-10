@@ -166,7 +166,7 @@ impl AgentFlowCanvas {
 
             if is_double_click {
                 self.start_editing_selected();
-                return CanvasAction::StatusMessage("Editing card: write prompt or choose python file (<Enter> save, <Tab> .py, <Esc> cancel)".to_string());
+                return CanvasAction::StatusMessage(super::editing::EDIT_CARD_STATUS.to_string());
             }
 
             if was_already_selected && clicked_header {

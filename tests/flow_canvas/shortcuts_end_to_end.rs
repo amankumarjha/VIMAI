@@ -77,7 +77,7 @@ fn test_vimai_app_all_flow_shortcuts_end_to_end() {
     app.handle_key_event(KeyCode::Enter, KeyModifiers::empty());
     assert!(!app.active_flow_canvas().is_editing());
     assert_eq!(app.active_flow_canvas().selected_card().unwrap().prompt, "Run script.py");
-    assert_eq!(app.active_flow_canvas().selected_card().unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(app.active_flow_canvas().selected_card().unwrap().payload_kind, CardPayloadKind::Program);
 
     // Rename selected card via F2 through VimaiApp (must NOT trigger file rename popup)
     app.handle_key_event(KeyCode::F(2), KeyModifiers::empty());
@@ -120,7 +120,7 @@ fn test_vimai_app_all_flow_shortcuts_end_to_end() {
     app.handle_key_event(KeyCode::Char('t'), KeyModifiers::empty());
     assert_eq!(app.active_flow_canvas().selected_card().unwrap().payload_kind, CardPayloadKind::Prompt);
     app.handle_key_event(KeyCode::Char('t'), KeyModifiers::empty());
-    assert_eq!(app.active_flow_canvas().selected_card().unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(app.active_flow_canvas().selected_card().unwrap().payload_kind, CardPayloadKind::Program);
     app.handle_key_event(KeyCode::Char('C'), KeyModifiers::SHIFT);
     assert!(app.active_flow_canvas().selected_card().unwrap().schedule.is_some());
 

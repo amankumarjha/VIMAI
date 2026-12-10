@@ -46,7 +46,7 @@ fn test_ui_enter_key_inline_prompt_and_file_editing() {
     let updated_spec = canvas.get_card("spec").unwrap();
     assert_eq!(updated_spec.prompt, "Run workflow_task.py");
     assert_eq!(updated_spec.files, vec!["workflow_task.py"]);
-    assert_eq!(updated_spec.payload_kind, CardPayloadKind::Python);
+    assert_eq!(updated_spec.payload_kind, CardPayloadKind::Program);
 
     canvas.handle_key(KeyCode::Char('e'), KeyModifiers::empty());
     assert!(canvas.is_editing());

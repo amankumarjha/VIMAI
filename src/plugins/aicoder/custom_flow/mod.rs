@@ -16,7 +16,7 @@ use super::openai::{ChatMessage, DummyOpenAiClient};
 use execution::execute_graph;
 pub use persistence::{SavedFlowData, SavedFlowSummary};
 pub use runner::{
-    evaluate_condition_truthiness, execute_file_or_command, execute_python_snippet,
+    evaluate_condition_truthiness, execute_file_or_command, execute_terminal_command,
 };
 
 pub type CustomFlowWorkflow = AddFlowWorkflow;
@@ -72,6 +72,7 @@ impl AddFlowWorkflow {
         let last_res = execute_graph(
             &mut self.canvas.cards,
             &mut self.canvas.edges,
+            self.cwd.as_deref(),
             openai,
             file_path,
             &[],

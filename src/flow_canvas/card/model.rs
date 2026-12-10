@@ -84,11 +84,6 @@ impl FlowCard {
     pub fn with_card_kind(mut self, card_kind: CardKind) -> Self {
         self.card_kind = card_kind;
         self.icon = card_kind.default_icon().to_string();
-        if (card_kind == CardKind::Condition || card_kind == CardKind::Loop)
-            && self.payload_kind == CardPayloadKind::Program
-        {
-            self.payload_kind = CardPayloadKind::Python;
-        }
         self
     }
 
@@ -114,11 +109,6 @@ impl FlowCard {
         if kind == CardKind::Loop {
             self.is_collapsed = false;
         }
-        if (kind == CardKind::Condition || kind == CardKind::Loop)
-            && self.payload_kind == CardPayloadKind::Program
-        {
-            self.payload_kind = CardPayloadKind::Python;
-        }
         if let Some(num) = auto_title_number(&self.title, false) {
             self.title = default_title_for_kind(kind, num);
         }
@@ -137,7 +127,7 @@ impl FlowCard {
     }
 
     pub fn toggle_payload_kind(&mut self) -> CardPayloadKind {
-        self.payload_kind = self.payload_kind.toggle_for_kind(self.card_kind);
+        self.payload_kind = self.payload_kind.toggle();
         self.payload_kind
     }
 

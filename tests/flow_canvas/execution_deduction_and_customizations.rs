@@ -228,7 +228,7 @@ fn test_flow_canvas_user_customizations_suite() {
     canvas.handle_key(KeyCode::Enter, KeyModifiers::empty());
     assert!(!canvas.is_editing());
     let updated_spec = canvas.get_card("spec").unwrap();
-    assert_eq!(updated_spec.payload_kind, vimai::flow_canvas::card::CardPayloadKind::Python);
+    assert_eq!(updated_spec.payload_kind, vimai::flow_canvas::card::CardPayloadKind::Program);
     assert_eq!(updated_spec.prompt, "Run my.py");
     assert_eq!(updated_spec.files, vec!["my.py"]);
 

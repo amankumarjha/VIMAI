@@ -156,7 +156,7 @@ fn test_reaching_older_saved_flows_and_editing_in_canvas() {
 
     // Create flow 3 with card
     plugin.custom_flow_workflow.new_flow();
-    plugin.custom_flow_workflow.add_loop_card("loop 3", CardPayloadKind::Python);
+    plugin.custom_flow_workflow.add_loop_card("loop 3", CardPayloadKind::Program);
     let flow3_name = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
 
     // Verify 3 flows are saved and sorted newest to oldest: [flow3, flow2, flow1]

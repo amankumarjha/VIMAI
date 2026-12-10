@@ -2,6 +2,9 @@ use super::super::card::CardPayloadKind;
 use super::files::{extract_files_from_text, is_only_files};
 use super::AgentFlowCanvas;
 
+pub(super) const EDIT_CARD_STATUS: &str =
+    "Editing card: write prompt, command, or choose file (<Enter> save, <Tab> file, <Esc> cancel)";
+
 impl AgentFlowCanvas {
     pub fn start_renaming_selected(&mut self) -> bool {
         let Some(sel_id) = self.selected_card_id.clone() else {
@@ -128,17 +131,16 @@ impl AgentFlowCanvas {
             let extracted_files = extract_files_from_text(&final_prompt);
 
             if let Some(card) = self.get_card_mut(card_id) {
+                let was_run_shorthand =
+                    card.prompt.starts_with("Run ") || card.prompt.starts_with("run ");
                 card.prompt = final_prompt.clone();
                 card.policy = final_prompt.clone();
                 card.files = extracted_files;
 
                 if final_prompt.starts_with("Run ") || final_prompt.starts_with("run ") {
-                    if card.files.len() == 1 && card.files[0].ends_with(".py") {
-                        card.payload_kind = CardPayloadKind::Python;
-                    } else {
-                        card.payload_kind = CardPayloadKind::Program;
-                    }
-                } else {
+                    card.payload_kind = CardPayloadKind::Program;
+                } else if card.payload_kind != CardPayloadKind::Program || was_run_shorthand {
+                    // Preserve explicit Program mode for arbitrary terminal commands; revert Run-<files> shorthand.
                     card.payload_kind = CardPayloadKind::Prompt;
                 }
             }

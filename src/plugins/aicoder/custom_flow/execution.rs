@@ -6,39 +6,32 @@ use crate::flow_canvas::edge::FlowEdge;
 use crate::flow_canvas::loop_container::topological_order_for;
 
 use super::super::openai::{ChatMessage, DummyOpenAiClient};
-use super::runner::{evaluate_condition_truthiness, execute_file_or_command, execute_python_snippet};
+use super::runner::{evaluate_condition_truthiness, execute_file_or_command_in};
 use super::session::{
     build_effective_prompt, collect_parent_session_in, parse_loop_repeat_count, push_session_turn,
     run_prompt_in_session,
 };
 
-fn is_code_or_program(prompt: &str, payload_kind: CardPayloadKind) -> bool {
-    prompt.starts_with("Run ")
-        || prompt.starts_with("run ")
-        || payload_kind == CardPayloadKind::Python
-        || payload_kind == CardPayloadKind::Program
-}
-
-fn run_code_or_file(prompt: &str, files: &[String], empty_fallback: &str) -> (String, String) {
-    let py_code = if prompt.is_empty() { empty_fallback } else { prompt };
-    let is_file = py_code.starts_with("Run ")
-        || py_code.ends_with(".py")
-        || py_code.ends_with(".js")
-        || py_code.ends_with(".ts")
-        || py_code.ends_with(".sh")
-        || !files.is_empty();
-    let exec_res = if is_file {
-        execute_file_or_command(py_code, files).unwrap_or_else(|e| e)
+fn run_program_command(
+    prompt: &str,
+    files: &[String],
+    cwd: Option<&Path>,
+    empty_fallback: &str,
+) -> (String, Result<String, String>) {
+    let cmd = if prompt.trim().is_empty() && files.is_empty() {
+        empty_fallback
     } else {
-        execute_python_snippet(py_code).unwrap_or_else(|e| e)
+        prompt
     };
-    (py_code.to_string(), exec_res)
+    let res = execute_file_or_command_in(cmd, files, cwd);
+    (cmd.to_string(), res)
 }
 
 /// Recursively executes a graph level (outer canvas or inner Loop sub-DAG).
 pub(super) fn execute_graph(
     cards: &mut [FlowCard],
     edges: &mut [FlowEdge],
+    cwd: Option<&Path>,
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     base_session: &[ChatMessage],
@@ -60,16 +53,17 @@ pub(super) fn execute_graph(
 
         let (response, summary_text) = match card_kind {
             CardKind::Condition => {
-                execute_condition_card(&prompt, payload_kind, &files, openai, file_path, &mut session)
+                execute_condition_card(&prompt, payload_kind, &files, cwd, openai, file_path, &mut session)
             }
             CardKind::Task => {
-                execute_task_card(&prompt, payload_kind, &files, openai, file_path, &mut session)
+                execute_task_card(&prompt, payload_kind, &files, cwd, openai, file_path, &mut session)
             }
             CardKind::Loop => execute_loop_card(
                 &mut cards[idx],
                 &prompt,
                 payload_kind,
                 &files,
+                cwd,
                 openai,
                 file_path,
                 &mut session,
@@ -90,22 +84,27 @@ pub(super) fn execute_graph(
     last_res
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_condition_card(
     prompt: &str,
     payload_kind: CardPayloadKind,
     files: &[String],
+    cwd: Option<&Path>,
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &mut Vec<ChatMessage>,
 ) -> (String, String) {
-    if is_code_or_program(prompt, payload_kind) {
-        let (py_code, exec_res) = run_code_or_file(prompt, files, "True");
-        let is_true = evaluate_condition_truthiness(&exec_res);
+    if payload_kind == CardPayloadKind::Program {
+        let (cmd, result) = run_program_command(prompt, files, cwd, "true");
+        let (is_true, exec_res) = match result {
+            Ok(out) => (evaluate_condition_truthiness(&out), out),
+            Err(err) => (false, err),
+        };
         let decision = if is_true { "[TRUE / PASSED]" } else { "[FALSE / NOT MET]" };
         let response = format!(
             "### Condition Evaluation: {}\n\n\
-            ⚙ Logic: Python Snippet\n\
-            Code: `{}`\n\
+            ⚙ Logic: Program\n\
+            Command: `{}`\n\
             Output:\n{}\n\
             Decision: {}",
             decision,
@@ -117,7 +116,7 @@ fn execute_condition_card(
                 "Condition not met (Branch False)"
             }
         );
-        push_session_turn(session, py_code, response.clone());
+        push_session_turn(session, cmd, response.clone());
         return (
             response,
             if is_true { "Condition: True" } else { "Condition: False" }.to_string(),
@@ -148,15 +147,13 @@ fn execute_task_card(
     prompt: &str,
     payload_kind: CardPayloadKind,
     files: &[String],
+    cwd: Option<&Path>,
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &mut Vec<ChatMessage>,
 ) -> (String, String) {
-    let is_run_file = is_code_or_program(prompt, payload_kind)
-        || (!files.is_empty() && payload_kind != CardPayloadKind::Prompt);
-
-    if is_run_file {
-        let (response, summary) = match execute_file_or_command(prompt, files) {
+    if payload_kind == CardPayloadKind::Program {
+        let (response, summary) = match execute_file_or_command_in(prompt, files, cwd) {
             Ok(out) => (
                 format!("### Execution Completed: `{}`\n\nOutput:\n{}", prompt, out),
                 "Completed".to_string(),
@@ -187,6 +184,7 @@ fn execute_task_card(
 fn run_loop_inner_iterations(
     loop_card: &mut FlowCard,
     iterations: usize,
+    cwd: Option<&Path>,
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &[ChatMessage],
@@ -208,6 +206,7 @@ fn run_loop_inner_iterations(
         let inner_last = execute_graph(
             &mut loop_card.inner_cards,
             &mut loop_card.inner_edges,
+            cwd,
             openai,
             file_path,
             &iter_base,
@@ -224,26 +223,33 @@ fn run_loop_inner_iterations(
     iter_logs
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_loop_card(
     loop_card: &mut FlowCard,
     prompt: &str,
     payload_kind: CardPayloadKind,
     files: &[String],
+    cwd: Option<&Path>,
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &mut Vec<ChatMessage>,
 ) -> (String, String) {
-    if is_code_or_program(prompt, payload_kind) {
-        let (py_code, exec_res) =
-            run_code_or_file(prompt, files, "for i in range(3): print(f'Iteration {i + 1}')");
+    if payload_kind == CardPayloadKind::Program {
+        let (cmd, result) = run_program_command(prompt, files, cwd, "echo Iteration 1");
+        let (exec_ok, exec_res) = match result {
+            Ok(out) => (true, out),
+            Err(err) => (false, err),
+        };
         let iterations = if let Some(n) = parse_loop_repeat_count(prompt) {
             n
-        } else if !prompt.trim().is_empty() && !evaluate_condition_truthiness(&exec_res) {
+        } else if !prompt.trim().is_empty() && (!exec_ok || !evaluate_condition_truthiness(&exec_res))
+        {
             0
         } else {
             1
         };
-        let iter_logs = run_loop_inner_iterations(loop_card, iterations, openai, file_path, session);
+        let iter_logs =
+            run_loop_inner_iterations(loop_card, iterations, cwd, openai, file_path, session);
         let inner_section = if iter_logs.is_empty() {
             String::new()
         } else {
@@ -251,13 +257,13 @@ fn execute_loop_card(
         };
         let response = format!(
             "### Loop Execution: [COMPLETED]\n\n\
-            ⚙ Logic: Python Snippet\n\
-            Code:\n`{}`\n\n\
+            ⚙ Logic: Program\n\
+            Command:\n`{}`\n\n\
             Iteration Output:\n{}{}\n\
             Status: Loop completed successfully.",
             prompt, exec_res, inner_section
         );
-        push_session_turn(session, py_code, response.clone());
+        push_session_turn(session, cmd, response.clone());
         return (response, "Loop Completed".to_string());
     }
 
@@ -275,7 +281,8 @@ fn execute_loop_card(
         )
     };
     let raw_res = run_prompt_in_session(openai, file_path, &loop_prompt, session);
-    let iter_logs = run_loop_inner_iterations(loop_card, iterations, openai, file_path, session);
+    let iter_logs =
+        run_loop_inner_iterations(loop_card, iterations, cwd, openai, file_path, session);
     let inner_section = if iter_logs.is_empty() {
         String::new()
     } else {

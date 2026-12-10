@@ -43,7 +43,7 @@ impl AgentFlowCanvas {
 
         if self.is_editing() {
             if code == KeyCode::Tab {
-                self.cycle_python_file_or_toggle();
+                self.cycle_file_or_toggle();
                 return Some(CanvasAction::None);
             }
             return Some(
@@ -223,7 +223,7 @@ impl AgentFlowCanvas {
             }
             KeyCode::Char('e') | KeyCode::Char('E') => {
                 let msg = if self.start_editing_selected() {
-                    "Editing card: write prompt or choose python file (<Enter> save, <Tab> .py, <Esc> cancel)"
+                    super::editing::EDIT_CARD_STATUS
                 } else {
                     "Select a card to edit."
                 };

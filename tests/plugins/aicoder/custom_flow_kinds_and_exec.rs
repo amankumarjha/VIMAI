@@ -87,7 +87,7 @@ fn aicoder_custom_flow_disconnect_runs_in_parallel_until_connected() {
 }
 
 #[test]
-fn aicoder_add_flow_condition_card_python_and_prompt_execution() {
+fn aicoder_add_flow_condition_card_program_and_prompt_execution() {
     use vimai::flow_canvas::card::{CardKind, CardPayloadKind, CardStatus};
 
     let dir = tempdir().unwrap();
@@ -98,12 +98,15 @@ fn aicoder_add_flow_condition_card_python_and_prompt_execution() {
     plugin.handle_key(KeyCode::Char('1'), KeyModifiers::empty(), &cfg);
     assert_eq!(plugin.active_section, AiCoderSection::AddFlow);
 
-    // 1. Add Condition Card with Python snippet (Evaluating to TRUE)
-    let cond1_id = plugin.custom_flow_workflow.add_condition_card("print('Condition verified: PASS')", CardPayloadKind::Python);
+    // 1. Add Condition Card with Program terminal command (Evaluating to TRUE)
+    let cond1_id = plugin.custom_flow_workflow.add_condition_card("echo 'Condition verified: PASS'", CardPayloadKind::Program);
     assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&cond1_id).unwrap().card_kind, CardKind::Condition);
-    assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&cond1_id).unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&cond1_id).unwrap().payload_kind, CardPayloadKind::Program);
 
-    // 2. Add Condition Card with Prompt
+    // 2. Add Condition Card with failing terminal command (Evaluating to FALSE)
+    let cond_fail_id = plugin.custom_flow_workflow.add_condition_card("false", CardPayloadKind::Program);
+
+    // 3. Add Condition Card with Prompt
     let cond2_id = plugin.custom_flow_workflow.add_condition_card("Verify code passes tests", CardPayloadKind::Prompt);
     assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&cond2_id).unwrap().card_kind, CardKind::Condition);
     assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&cond2_id).unwrap().payload_kind, CardPayloadKind::Prompt);
@@ -115,8 +118,15 @@ fn aicoder_add_flow_condition_card_python_and_prompt_execution() {
     let card1 = plugin.custom_flow_workflow.canvas.get_card(&cond1_id).unwrap();
     assert_eq!(card1.status, CardStatus::Complete);
     assert!(card1.response.contains("Condition Evaluation"));
-    assert!(card1.response.contains("Python Snippet"));
+    assert!(card1.response.contains("Program"));
+    assert!(card1.response.contains("Condition verified: PASS"));
     assert!(card1.response.contains("[TRUE / PASSED]"));
+    assert_eq!(card1.summary, "Condition: True");
+
+    let card_fail = plugin.custom_flow_workflow.canvas.get_card(&cond_fail_id).unwrap();
+    assert_eq!(card_fail.status, CardStatus::Complete);
+    assert!(card_fail.response.contains("[FALSE / NOT MET]"));
+    assert_eq!(card_fail.summary, "Condition: False");
 
     let card2 = plugin.custom_flow_workflow.canvas.get_card(&cond2_id).unwrap();
     assert_eq!(card2.status, CardStatus::Complete);
@@ -125,7 +135,7 @@ fn aicoder_add_flow_condition_card_python_and_prompt_execution() {
 }
 
 #[test]
-fn aicoder_add_flow_loop_card_python_and_prompt_execution() {
+fn aicoder_add_flow_loop_card_program_and_prompt_execution() {
     use vimai::flow_canvas::card::{CardKind, CardPayloadKind, CardStatus};
 
     let dir = tempdir().unwrap();
@@ -135,10 +145,10 @@ fn aicoder_add_flow_loop_card_python_and_prompt_execution() {
     // Switch to Add Flow
     plugin.handle_key(KeyCode::Char('1'), KeyModifiers::empty(), &cfg);
 
-    // 1. Add Loop Card with Python snippet
-    let loop1_id = plugin.custom_flow_workflow.add_loop_card("for i in range(3): print(f'Step {i}')", CardPayloadKind::Python);
+    // 1. Add Loop Card with Program terminal command
+    let loop1_id = plugin.custom_flow_workflow.add_loop_card("for i in 0 1 2; do echo \"Step $i\"; done", CardPayloadKind::Program);
     assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&loop1_id).unwrap().card_kind, CardKind::Loop);
-    assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&loop1_id).unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&loop1_id).unwrap().payload_kind, CardPayloadKind::Program);
 
     // 2. Add Loop Card with Prompt
     let loop2_id = plugin.custom_flow_workflow.add_loop_card("Iterate over unit test edge cases", CardPayloadKind::Prompt);
@@ -152,7 +162,9 @@ fn aicoder_add_flow_loop_card_python_and_prompt_execution() {
     let card1 = plugin.custom_flow_workflow.canvas.get_card(&loop1_id).unwrap();
     assert_eq!(card1.status, CardStatus::Complete);
     assert!(card1.response.contains("Loop Execution"));
-    assert!(card1.response.contains("Python Snippet"));
+    assert!(card1.response.contains("Program"));
+    assert!(card1.response.contains("Step 0"));
+    assert!(card1.response.contains("Step 2"));
     assert_eq!(card1.summary, "Loop Completed");
 
     let card2 = plugin.custom_flow_workflow.canvas.get_card(&loop2_id).unwrap();
@@ -160,6 +172,41 @@ fn aicoder_add_flow_loop_card_python_and_prompt_execution() {
     assert!(card2.response.contains("Loop Execution"));
     assert!(card2.response.contains("Prompt Iteration"));
     assert_eq!(card2.summary, "Loop Completed");
+}
+
+#[test]
+fn aicoder_add_flow_program_task_runs_any_terminal_command() {
+    use vimai::flow_canvas::card::{CardKind, CardPayloadKind, CardStatus};
+
+    let dir = tempdir().unwrap();
+    std::fs::write(dir.path().join("sample.txt"), "hello from workspace\n").unwrap();
+    let cfg = Config::default();
+    let mut plugin = AiCoderPlugin::new(dir.path(), &cfg);
+
+    plugin.handle_key(KeyCode::Char('1'), KeyModifiers::empty(), &cfg);
+
+    let pipe_id = plugin.custom_flow_workflow.canvas.add_custom_card_with_kind(
+        "cat sample.txt | tr a-z A-Z",
+        CardKind::Task,
+        CardPayloadKind::Program,
+    );
+    let fail_id = plugin.custom_flow_workflow.canvas.add_custom_card_with_kind(
+        "exit 7",
+        CardKind::Task,
+        CardPayloadKind::Program,
+    );
+
+    let _ = plugin.handle_key(KeyCode::Char('r'), KeyModifiers::empty(), &cfg);
+
+    let pipe_card = plugin.custom_flow_workflow.canvas.get_card(&pipe_id).unwrap();
+    assert_eq!(pipe_card.status, CardStatus::Complete);
+    assert_eq!(pipe_card.summary, "Completed");
+    assert!(pipe_card.response.contains("HELLO FROM WORKSPACE"));
+
+    let fail_card = plugin.custom_flow_workflow.canvas.get_card(&fail_id).unwrap();
+    assert_eq!(fail_card.status, CardStatus::Complete);
+    assert_eq!(fail_card.summary, "Failed");
+    assert!(fail_card.response.contains("Execution Failed"));
 }
 
 #[test]
@@ -181,13 +228,13 @@ fn aicoder_add_flow_shortcuts_for_loop_and_condition_and_kind() {
     let sel_id = plugin.custom_flow_workflow.canvas.selected_card_id.clone().unwrap();
     assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&sel_id).unwrap().card_kind, CardKind::Condition);
 
-    // Press 't' to toggle payload of Condition card (Prompt -> Python)
+    // Press 't' to toggle payload of Condition card (Prompt -> Program)
     let cmds_t1 = plugin.handle_key(KeyCode::Char('t'), KeyModifiers::empty(), &cfg);
     assert!(cmds_t1.iter().any(|c| match c {
-        SidebarCommand::SetStatus(msg) => msg.contains("Python"),
+        SidebarCommand::SetStatus(msg) => msg.contains("Program"),
         _ => false,
     }));
-    assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&sel_id).unwrap().payload_kind, CardPayloadKind::Python);
+    assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&sel_id).unwrap().payload_kind, CardPayloadKind::Program);
 
     // Press 'f' to change card to Loop
     let cmds_l = plugin.handle_key(KeyCode::Char('f'), KeyModifiers::empty(), &cfg);
@@ -208,4 +255,12 @@ fn aicoder_add_flow_shortcuts_for_loop_and_condition_and_kind() {
     // Press 'k' again (Task -> Condition)
     plugin.handle_key(KeyCode::Char('k'), KeyModifiers::empty(), &cfg);
     assert_eq!(plugin.custom_flow_workflow.canvas.get_card(&sel_id).unwrap().card_kind, CardKind::Condition);
+}
+
+#[test]
+fn card_payload_kind_deserializes_legacy_python_alias_as_program() {
+    use vimai::flow_canvas::card::CardPayloadKind;
+
+    let parsed: CardPayloadKind = serde_json::from_str("\"Python\"").unwrap();
+    assert_eq!(parsed, CardPayloadKind::Program);
 }

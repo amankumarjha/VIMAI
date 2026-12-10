@@ -20,8 +20,8 @@ fn aicoder_flow_autosaves_to_json_file_with_utc_timestamp_and_visible_on_left_si
     assert_eq!(plugin.active_section, AiCoderSection::AddFlow);
 
     // Add a condition card and a loop card
-    let cond_id = plugin.custom_flow_workflow.add_condition_card("print('Condition: PASS')", CardPayloadKind::Python);
-    let loop_id = plugin.custom_flow_workflow.add_loop_card("for i in range(2): print(i)", CardPayloadKind::Python);
+    let cond_id = plugin.custom_flow_workflow.add_condition_card("echo 'Condition: PASS'", CardPayloadKind::Program);
+    let loop_id = plugin.custom_flow_workflow.add_loop_card("for i in 0 1; do echo $i; done", CardPayloadKind::Program);
     plugin.custom_flow_workflow.connect_sequential(&cond_id, &loop_id);
 
     // Flows directory must exist and contain at least one json file starting with flow_
@@ -91,8 +91,8 @@ fn aicoder_multiple_flows_new_and_cycle_and_click_switching() {
     assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 3);
 
     // Add 2 cards to second flow
-    plugin.custom_flow_workflow.add_loop_card("loop 1", CardPayloadKind::Python);
-    plugin.custom_flow_workflow.add_loop_card("loop 2", CardPayloadKind::Python);
+    plugin.custom_flow_workflow.add_loop_card("loop 1", CardPayloadKind::Program);
+    plugin.custom_flow_workflow.add_loop_card("loop 2", CardPayloadKind::Program);
     assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 5);
 
     // Verify both files exist in flows/
@@ -138,18 +138,18 @@ fn aicoder_flow_autosaves_on_prompt_edit_and_pipeline_execution() {
     plugin.handle_key(KeyCode::Char('1'), KeyModifiers::empty(), &cfg);
 
     // Add card
-    let _card_id = plugin.custom_flow_workflow.add_condition_card("initial prompt", CardPayloadKind::Python);
+    let _card_id = plugin.custom_flow_workflow.add_condition_card("initial prompt", CardPayloadKind::Program);
     let fname = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
     let file_path = dir.path().join("flows").join(&fname);
 
     // Edit prompt via input field
-    plugin.custom_flow_workflow.prompt_input = "print('updated code: true')".to_string();
+    plugin.custom_flow_workflow.prompt_input = "echo 'updated code: true'".to_string();
     plugin.custom_flow_workflow.sync_prompt_to_selected();
 
     // Verify file on disk has updated prompt
     let content = std::fs::read_to_string(&file_path).unwrap();
     let data: SavedFlowData = serde_json::from_str(&content).unwrap();
-    assert_eq!(data.cards[0].prompt, "print('updated code: true')");
+    assert_eq!(data.cards[0].prompt, "echo 'updated code: true'");
 
     // Execute pipeline
     plugin.handle_key(KeyCode::Char('r'), KeyModifiers::empty(), &cfg);
