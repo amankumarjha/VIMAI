@@ -3,7 +3,10 @@ use std::{fs, path::PathBuf};
 use crate::shared::walk_workspace_files;
 
 use super::super::types::{OpenFilePopup, VimaiApp};
-use super::suggestions::{clamp_selection_index, filter_path_suggestions};
+use super::suggestions::{
+    browse_path_suggestions, clamp_selection_index, filter_path_suggestions, is_path_query,
+    resolve_user_path,
+};
 
 impl VimaiApp {
     pub fn show_open_file_popup(&mut self) {
@@ -28,7 +31,15 @@ impl VimaiApp {
     }
 
     pub fn filtered_file_suggestions(&self) -> Vec<PathBuf> {
-        filter_path_suggestions(&self.open_file_popup.suggestions, &self.open_file_popup.input)
+        let trimmed = self.open_file_popup.input.trim();
+        if trimmed.is_empty() {
+            return self.open_file_popup.suggestions.clone();
+        }
+        if is_path_query(trimmed) {
+            browse_path_suggestions(&self.cwd, trimmed, false, |_| false)
+        } else {
+            filter_path_suggestions(&self.open_file_popup.suggestions, trimmed)
+        }
     }
 
     pub fn clamp_open_file_selection(&mut self) {
@@ -71,25 +82,20 @@ impl VimaiApp {
         let filtered = self.filtered_file_suggestions();
 
         let target = if !self.open_file_popup.input.trim().is_empty() {
-            let input_path = PathBuf::from(self.open_file_popup.input.trim());
-            if input_path.exists() {
-                if input_path.is_absolute() {
-                    input_path
-                } else {
-                    self.cwd.join(input_path)
-                }
+            let candidate = resolve_user_path(&self.cwd, &self.open_file_popup.input);
+            if self.open_file_popup.selected_index > 0 {
+                filtered
+                    .get(self.open_file_popup.selected_index)
+                    .cloned()
+                    .unwrap_or(candidate)
+            } else if candidate.is_file() {
+                candidate
             } else if let Some(suggested) = filtered.get(self.open_file_popup.selected_index) {
                 suggested.clone()
-            } else if input_path.is_absolute() {
-                input_path
             } else {
-                self.cwd.join(input_path)
+                candidate
             }
-        } else if let Some(suggested) = self
-            .open_file_popup
-            .suggestions
-            .get(self.open_file_popup.selected_index)
-        {
+        } else if let Some(suggested) = filtered.get(self.open_file_popup.selected_index) {
             suggested.clone()
         } else {
             let msg = "Open File failed: enter a file path or choose a suggestion.".to_string();
@@ -98,6 +104,17 @@ impl VimaiApp {
             self.close_open_file_popup();
             return;
         };
+
+        if target.is_dir() {
+            let msg = format!(
+                "Cannot open '{}': is a directory (press Tab to browse inside)",
+                target.display()
+            );
+            self.status_message = Some(msg.clone());
+            self.announce_error(&msg);
+            self.close_open_file_popup();
+            return;
+        }
 
         self.close_open_file_popup();
         self.open_file_in_editor_with_focus(&target, None, true);

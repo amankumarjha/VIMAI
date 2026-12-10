@@ -11,13 +11,35 @@ use crate::shared::{filter_case_insensitive_contains, sync_mtime};
 use crate::ui::icons::ICON_GIT;
 
 pub use operations::{
-    query_branches, query_current_branch, query_git_status, run_git_checkout,
-    run_git_checkout_new_branch, run_git_commit, run_git_push, run_git_stage_all,
-    run_git_unstage_all, GitFileEntry,
+    generate_ai_commit_message, is_git_repo, query_branches, query_current_branch,
+    query_git_status, query_staged_diff, resolve_ai_commit_endpoint, run_git_checkout,
+    run_git_checkout_new_branch, run_git_commit, run_git_commit_with_result, run_git_push,
+    run_git_stage_all, run_git_unstage_all, AiCommitEndpoint, GitFileEntry,
 };
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoSummary {
+    pub root: PathBuf,
+    pub name: String,
+    pub is_git: bool,
+    pub branch: String,
+    pub staged_count: usize,
+    pub unstaged_count: usize,
+}
+
+pub(crate) fn repo_display_name(root: &Path) -> String {
+    root.file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| root.display().to_string())
+}
 
 pub struct GitPlugin {
     pub cwd: PathBuf,
+    pub repo_roots: Vec<PathBuf>,
+    pub active_repo_idx: usize,
+    pub repo_summaries: Vec<RepoSummary>,
     pub current_branch: String,
     pub entries: Vec<GitFileEntry>,
     pub selected: usize,
@@ -38,6 +60,9 @@ impl GitPlugin {
     pub fn new(cwd: &Path) -> Self {
         let mut plugin = Self {
             cwd: cwd.to_path_buf(),
+            repo_roots: vec![cwd.to_path_buf()],
+            active_repo_idx: 0,
+            repo_summaries: Vec::new(),
             current_branch: "master".to_string(),
             entries: Vec::new(),
             selected: 0,
@@ -57,12 +82,129 @@ impl GitPlugin {
         plugin
     }
 
+    pub(crate) fn has_multiple_repos(&self) -> bool {
+        self.repo_roots.len() > 1
+    }
+
+    pub(crate) fn action_offset(&self) -> usize {
+        if self.has_multiple_repos() {
+            self.repo_roots.len()
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn repo_row_offset(&self) -> usize {
+        if self.has_multiple_repos() {
+            self.repo_roots.len() + 2
+        } else {
+            0
+        }
+    }
+
+    pub fn active_repo(&self) -> &Path {
+        if let Some(root) = self.repo_roots.get(self.active_repo_idx) {
+            return root;
+        }
+        if self.cwd.join(".git").exists() {
+            return &self.cwd;
+        }
+        if let Some(root) = self.repo_roots.iter().find(|r| r.join(".git").exists()) {
+            return root;
+        }
+        &self.cwd
+    }
+
+    pub fn select_repo(&mut self, idx: usize) -> Vec<SidebarCommand> {
+        if idx >= self.repo_roots.len() {
+            return Vec::new();
+        }
+        self.active_repo_idx = idx;
+        self.commit_mode = false;
+        self.commit_message.clear();
+        self.checkout_existing_mode = false;
+        self.checkout_existing_input.clear();
+        self.checkout_new_mode = false;
+        self.new_branch_input.clear();
+        self.last_known_index_mtime = None;
+        self.last_known_head_mtime = None;
+        self.last_known_head_content = None;
+        self.refresh();
+        let name = repo_display_name(&self.repo_roots[idx]);
+        vec![SidebarCommand::SetStatus(format!(
+            "Switched Git folder to '{}'",
+            name
+        ))]
+    }
+
     pub fn refresh(&mut self) {
-        self.current_branch = query_current_branch(&self.cwd);
-        self.entries = query_git_status(&self.cwd);
-        let head_path = self.cwd.join(".git").join("HEAD");
-        if let Ok(content) = std::fs::read_to_string(&head_path) {
-            self.last_known_head_content = Some(content);
+        if self.repo_roots.is_empty() {
+            self.repo_roots.push(self.cwd.clone());
+        }
+        if self.active_repo_idx >= self.repo_roots.len() {
+            self.active_repo_idx = 0;
+        }
+        let repo = self.active_repo().to_path_buf();
+        let active_is_git = is_git_repo(&repo);
+        self.current_branch = if active_is_git {
+            query_current_branch(&repo)
+        } else {
+            "master".to_string()
+        };
+        self.entries = if active_is_git {
+            let mut entries = query_git_status(&repo);
+            entries.sort_by_key(|e| !e.staged);
+            entries
+        } else {
+            Vec::new()
+        };
+        let head_path = repo.join(".git").join("HEAD");
+        self.last_known_head_content = std::fs::read_to_string(&head_path).ok();
+
+        if self.has_multiple_repos() {
+            let active_staged = self.entries.iter().filter(|e| e.staged).count();
+            let active_unstaged = self.entries.len() - active_staged;
+            self.repo_summaries = self
+                .repo_roots
+                .iter()
+                .enumerate()
+                .map(|(idx, root)| {
+                    if idx == self.active_repo_idx {
+                        RepoSummary {
+                            root: root.clone(),
+                            name: repo_display_name(root),
+                            is_git: active_is_git,
+                            branch: if active_is_git {
+                                self.current_branch.clone()
+                            } else {
+                                "no git".to_string()
+                            },
+                            staged_count: active_staged,
+                            unstaged_count: active_unstaged,
+                        }
+                    } else {
+                        let root_is_git = is_git_repo(root);
+                        let (branch, staged_count, unstaged_count) = if root_is_git {
+                            let b = query_current_branch(root);
+                            let e = query_git_status(root);
+                            let s = e.iter().filter(|entry| entry.staged).count();
+                            (b, s, e.len() - s)
+                        } else {
+                            ("no git".to_string(), 0, 0)
+                        };
+                        RepoSummary {
+                            root: root.clone(),
+                            name: repo_display_name(root),
+                            is_git: root_is_git,
+                            branch,
+                            staged_count,
+                            unstaged_count,
+                        }
+                    }
+                })
+                .collect();
+        } else {
+            self.repo_summaries.clear();
         }
 
         if self.selected >= self.selectable_count() && self.selectable_count() > 0 {
@@ -71,25 +213,96 @@ impl GitPlugin {
     }
 
     pub fn selectable_count(&self) -> usize {
-        6 + self.entries.len()
+        self.action_offset() + 6 + self.entries.len()
     }
 
     pub fn stage_all(&mut self) {
-        run_git_stage_all(&self.cwd);
+        let repo = self.active_repo().to_path_buf();
+        run_git_stage_all(&repo);
         self.refresh();
     }
 
     pub fn unstage_all(&mut self) {
-        run_git_unstage_all(&self.cwd);
+        let repo = self.active_repo().to_path_buf();
+        run_git_unstage_all(&repo);
         self.refresh();
     }
 
     pub fn commit(&mut self) {
         if !self.commit_message.is_empty() {
-            run_git_commit(&self.cwd, &self.commit_message);
+            let repo = self.active_repo().to_path_buf();
+            run_git_commit(&repo, &self.commit_message);
             self.commit_message.clear();
             self.commit_mode = false;
             self.refresh();
+        }
+    }
+
+    pub fn commit_action(&mut self) -> Vec<SidebarCommand> {
+        let msg = self.commit_message.trim().to_string();
+        if msg.is_empty() {
+            return vec![SidebarCommand::SetStatus(
+                "Commit message cannot be empty".to_string(),
+            )];
+        }
+        let repo = self.active_repo().to_path_buf();
+        let res = run_git_commit_with_result(&repo, &msg);
+        self.commit_mode = false;
+        if res.is_ok() {
+            self.commit_message.clear();
+        }
+        self.refresh();
+        match res {
+            Ok(summary) => vec![SidebarCommand::SetStatus(summary)],
+            Err(err) => vec![SidebarCommand::SetStatus(format!("Commit failed: {}", err))],
+        }
+    }
+
+    pub fn start_or_run_commit(&mut self, config: &Config) -> Vec<SidebarCommand> {
+        self.checkout_existing_mode = false;
+        self.checkout_new_mode = false;
+        let repo = self.active_repo().to_path_buf();
+        let endpoint = resolve_ai_commit_endpoint(config, &self.cwd, &repo);
+        let staged_diff = query_staged_diff(&repo);
+        if staged_diff.is_empty() {
+            self.commit_mode = true;
+            if endpoint.is_some() && repo.join(".git").exists() {
+                return vec![SidebarCommand::SetStatus(
+                    "No staged changes — stage files for AI commit or enter message".to_string(),
+                )];
+            }
+            return Vec::new();
+        }
+
+        let Some(endpoint) = endpoint else {
+            self.commit_mode = true;
+            return Vec::new();
+        };
+
+        match generate_ai_commit_message(&endpoint, &staged_diff) {
+            Ok(generated) => {
+                let res = run_git_commit_with_result(&repo, &generated);
+                self.refresh();
+                match res {
+                    Ok(summary) => {
+                        self.commit_mode = false;
+                        self.commit_message.clear();
+                        vec![SidebarCommand::SetStatus(format!("AI committed: {}", summary))]
+                    }
+                    Err(err) => {
+                        self.commit_message = generated;
+                        self.commit_mode = true;
+                        vec![SidebarCommand::SetStatus(format!("Commit failed: {}", err))]
+                    }
+                }
+            }
+            Err(ai_err) => {
+                self.commit_mode = true;
+                vec![SidebarCommand::SetStatus(format!(
+                    "AI unavailable ({}) — enter commit message",
+                    ai_err
+                ))]
+            }
         }
     }
 
@@ -98,7 +311,8 @@ impl GitPlugin {
         self.checkout_new_mode = false;
         self.checkout_existing_mode = true;
         self.checkout_existing_input.clear();
-        self.existing_branches = query_branches(&self.cwd);
+        let repo = self.active_repo().to_path_buf();
+        self.existing_branches = query_branches(&repo);
         self.selected_branch_idx = self
             .existing_branches
             .iter()
@@ -114,19 +328,22 @@ impl GitPlugin {
     }
 
     pub fn checkout_branch(&mut self, branch: &str) -> Result<String, String> {
-        let res = run_git_checkout(&self.cwd, branch);
+        let repo = self.active_repo().to_path_buf();
+        let res = run_git_checkout(&repo, branch);
         self.refresh();
         res
     }
 
     pub fn checkout_new_branch(&mut self, new_branch: &str) -> Result<String, String> {
-        let res = run_git_checkout_new_branch(&self.cwd, new_branch);
+        let repo = self.active_repo().to_path_buf();
+        let res = run_git_checkout_new_branch(&repo, new_branch);
         self.refresh();
         res
     }
 
     pub fn push(&mut self) -> Result<String, String> {
-        run_git_push(&self.cwd)
+        let repo = self.active_repo().to_path_buf();
+        run_git_push(&repo)
     }
 
     pub fn push_action(&mut self) -> Vec<SidebarCommand> {
@@ -179,9 +396,14 @@ impl SidebarPlugin for GitPlugin {
         Some(self.selected)
     }
 
-    fn execute_by_index(&mut self, index: usize, _config: &Config) -> Vec<SidebarCommand> {
+    fn execute_by_index(&mut self, index: usize, config: &Config) -> Vec<SidebarCommand> {
         self.selected = index;
-        match index {
+        let offset = self.action_offset();
+        if index < offset {
+            return self.select_repo(index);
+        }
+        let action_idx = index - offset;
+        match action_idx {
             0 => {
                 self.stage_all();
                 Vec::new()
@@ -190,12 +412,7 @@ impl SidebarPlugin for GitPlugin {
                 self.unstage_all();
                 Vec::new()
             }
-            2 => {
-                self.commit_mode = true;
-                self.checkout_existing_mode = false;
-                self.checkout_new_mode = false;
-                Vec::new()
-            }
+            2 => self.start_or_run_commit(config),
             3 => {
                 self.start_checkout_existing();
                 Vec::new()
@@ -206,7 +423,7 @@ impl SidebarPlugin for GitPlugin {
             }
             5 => self.push_action(),
             _ => {
-                let entry_idx = index - 6;
+                let entry_idx = action_idx - 6;
                 if let Some(entry) = self.entries.get(entry_idx) {
                     vec![SidebarCommand::OpenFile {
                         path: entry.path.clone(),
@@ -239,13 +456,41 @@ impl SidebarPlugin for GitPlugin {
         vec![SidebarCommand::ClearStatus]
     }
 
+    fn on_roots_changed(&mut self, roots: &[PathBuf]) {
+        let prev_active = self.repo_roots.get(self.active_repo_idx).cloned();
+        self.repo_roots = if roots.is_empty() {
+            vec![self.cwd.clone()]
+        } else {
+            roots.to_vec()
+        };
+        if !self.repo_roots.contains(&self.cwd) {
+            self.cwd = self.repo_roots[0].clone();
+        }
+        let prev_pos = prev_active
+            .as_ref()
+            .and_then(|prev| self.repo_roots.iter().position(|r| r == prev));
+        self.active_repo_idx = match prev_pos {
+            Some(pos) if is_git_repo(&self.repo_roots[pos]) => pos,
+            _ => self
+                .repo_roots
+                .iter()
+                .position(|r| is_git_repo(r))
+                .or(prev_pos)
+                .unwrap_or(0),
+        };
+        self.last_known_index_mtime = None;
+        self.last_known_head_mtime = None;
+        self.refresh();
+    }
+
     fn poll_events(&mut self) -> bool {
         let mut changed = false;
-        let index_path = self.cwd.join(".git").join("index");
+        let repo = self.active_repo().to_path_buf();
+        let index_path = repo.join(".git").join("index");
         if sync_mtime(&index_path, &mut self.last_known_index_mtime) {
             changed = true;
         }
-        let head_path = self.cwd.join(".git").join("HEAD");
+        let head_path = repo.join(".git").join("HEAD");
         if sync_mtime(&head_path, &mut self.last_known_head_mtime) {
             changed = true;
         }

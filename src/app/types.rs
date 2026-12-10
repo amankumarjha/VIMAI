@@ -14,12 +14,22 @@ pub const NAV_PANE_ID: u32 = 1;
 pub const PRIMARY_PANE_ID: u32 = 2;
 pub const SECONDARY_PANE_ID: u32 = 3;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OpenFolderPopupMode {
+    #[default]
+    NewWindow,
+    AddToWorkspace,
+    RemoveFromWorkspace,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OpenFolderPopup {
     pub is_visible: bool,
+    pub mode: OpenFolderPopupMode,
     pub input: String,
     pub selected_index: usize,
     pub suggestions: Vec<PathBuf>,
+    pub selected_paths: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

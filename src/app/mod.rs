@@ -23,7 +23,8 @@ use crate::state::load_state;
 pub use panes::TabClickAction;
 pub use types::{
     AccessibilityHelpPopup, FlowCanvasMode, LivePoliteness, OpenFilePopup, OpenFolderPopup,
-    RenamePopup, VimaiApp, ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID, SECONDARY_PANE_ID,
+    OpenFolderPopupMode, RenamePopup, VimaiApp, ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID,
+    SECONDARY_PANE_ID,
 };
 
 impl VimaiApp {
@@ -59,6 +60,13 @@ impl VimaiApp {
             .map(|id| id.to_string())
             .unwrap_or_else(|| "sidebar".to_string());
 
+        let has_saved_roots = !persisted.workspace_roots.is_empty();
+        let workspace_roots = if has_saved_roots {
+            persisted.workspace_roots
+        } else {
+            vec![cwd.to_path_buf()]
+        };
+
         let mut app = Self {
             cwd: cwd.to_path_buf(),
             config,
@@ -74,11 +82,7 @@ impl VimaiApp {
             status_message: None,
             should_quit: false,
             next_pane_id: 4,
-            workspace_roots: if persisted.workspace_roots.is_empty() {
-                vec![cwd.to_path_buf()]
-            } else {
-                persisted.workspace_roots
-            },
+            workspace_roots,
             workspace_name: persisted.workspace_name.clone(),
             open_folder_popup: OpenFolderPopup::default(),
             open_file_popup: OpenFilePopup::default(),
@@ -107,6 +111,9 @@ impl VimaiApp {
 
         if let Some(ref name) = persisted.workspace_name {
             app.sidebar_host.notify_workspace_name(Some(name.clone()));
+        }
+        if has_saved_roots {
+            app.sidebar_host.notify_roots_changed(&app.workspace_roots);
         }
 
         let has_saved_flows = app

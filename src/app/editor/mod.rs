@@ -199,8 +199,13 @@ impl VimaiApp {
 
     pub fn save_file_in_editor(&mut self) {
         let target_pane = self.resolve_editor_target_pane_id();
+        let has_named_file = self
+            .active_file
+            .as_deref()
+            .is_some_and(|p| p != Path::new("Untitled"));
         if let Some(session) = self.panes.get_mut(&target_pane) {
-            let _ = session.write_bytes(b"\x1b:w ");
+            let cmd: &[u8] = if has_named_file { b"\x1b:w\r" } else { b"\x1b:w " };
+            let _ = session.write_bytes(cmd);
         }
         self.focused = target_pane.to_string();
     }

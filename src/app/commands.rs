@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::layout::SplitDirection;
 use crate::plugins::SidebarCommand;
@@ -42,37 +42,118 @@ impl VimaiApp {
         false
     }
 
-    pub fn remove_folder_from_workspace(&mut self, target: Option<&Path>) {
-        if self.workspace_roots.len() <= 1 {
-            self.status_message = Some("Workspace must contain at least one folder".to_string());
+    pub(crate) fn persist_workspace_roots(&self) {
+        let mut state = crate::state::load_state(&self.cwd).unwrap_or_default();
+        state.workspace_roots = self.workspace_roots.clone();
+        state.workspace_name = self.workspace_name.clone();
+        let _ = crate::state::save_state(&self.cwd, &state);
+    }
+
+    fn apply_removed_roots(&mut self, removed: Vec<PathBuf>) {
+        if removed.is_empty() {
             return;
         }
-
-        let removed = if let Some(target_path) = target {
-            if let Some(pos) = self
-                .workspace_roots
-                .iter()
-                .position(|r| r == target_path || target_path.starts_with(r))
-            {
-                Some(self.workspace_roots.remove(pos))
-            } else {
-                self.workspace_roots.pop()
+        if removed.iter().any(|r| r == &self.cwd) {
+            if let Some(first) = self.workspace_roots.first().cloned() {
+                self.cwd = first;
             }
-        } else {
-            self.workspace_roots.pop()
-        };
-
-        if let Some(ref r) = removed {
+        }
+        let msg = if removed.len() == 1 {
+            let r = &removed[0];
             let name = r.file_name().unwrap_or_default().to_string_lossy();
             let display_name = if name.is_empty() {
                 r.to_string_lossy()
             } else {
                 name
             };
-            self.status_message = Some(format!("Removed '{}' from workspace", display_name));
+            format!("Removed '{}' from workspace", display_name)
+        } else {
+            format!("Removed {} folders from workspace", removed.len())
+        };
+        self.status_message = Some(msg.clone());
+        self.announce_polite(&msg);
+        self.sidebar_host.notify_roots_changed(&self.workspace_roots);
+        self.persist_workspace_roots();
+    }
+
+    pub fn remove_folders_from_workspace(&mut self, targets: &[PathBuf]) {
+        if self.workspace_roots.len() <= 1 {
+            let msg = "Workspace must contain at least one folder".to_string();
+            self.status_message = Some(msg.clone());
+            self.announce_error(&msg);
+            return;
         }
 
-        self.sidebar_host.notify_roots_changed(&self.workspace_roots);
+        if targets.is_empty() {
+            if let Some(removed) = self.workspace_roots.pop() {
+                self.apply_removed_roots(vec![removed]);
+            }
+            return;
+        }
+
+        let mut matched_indices: Vec<usize> = Vec::new();
+        for target_path in targets {
+            if let Some(pos) = self
+                .workspace_roots
+                .iter()
+                .position(|r| r == target_path)
+                .or_else(|| {
+                    self.workspace_roots
+                        .iter()
+                        .position(|r| target_path.starts_with(r))
+                })
+            {
+                if !matched_indices.contains(&pos) {
+                    matched_indices.push(pos);
+                }
+            }
+        }
+
+        if matched_indices.is_empty() {
+            let msg = "No matching workspace folder selected".to_string();
+            self.status_message = Some(msg.clone());
+            self.announce_error(&msg);
+            return;
+        }
+        if matched_indices.len() >= self.workspace_roots.len() {
+            let msg = "Workspace must contain at least one folder".to_string();
+            self.status_message = Some(msg.clone());
+            self.announce_error(&msg);
+            return;
+        }
+
+        matched_indices.sort_unstable_by(|a, b| b.cmp(a));
+        let removed: Vec<PathBuf> = matched_indices
+            .into_iter()
+            .map(|idx| self.workspace_roots.remove(idx))
+            .collect();
+        self.apply_removed_roots(removed);
+    }
+
+    pub fn remove_folder_from_workspace(&mut self, target: Option<&Path>) {
+        if self.workspace_roots.len() <= 1 {
+            self.status_message = Some("Workspace must contain at least one folder".to_string());
+            return;
+        }
+
+        if let Some(target_path) = target {
+            let matched = self
+                .workspace_roots
+                .iter()
+                .position(|r| r == target_path)
+                .or_else(|| {
+                    self.workspace_roots
+                        .iter()
+                        .position(|r| target_path.starts_with(r))
+                });
+            let removed = match matched {
+                Some(pos) => self.workspace_roots.remove(pos),
+                None => self.workspace_roots.pop().unwrap(),
+            };
+            self.apply_removed_roots(vec![removed]);
+        } else if let Some(removed) = self.workspace_roots.pop() {
+            self.apply_removed_roots(vec![removed]);
+        }
     }
 
     pub fn apply_sidebar_command(&mut self, cmd: SidebarCommand) {
@@ -90,20 +171,22 @@ impl VimaiApp {
             SidebarCommand::CompareFiles(paths) => self.compare_files_in_editor(&paths),
             SidebarCommand::OpenWorkspacePicker => self.activate_sidebar_view("explorer"),
             SidebarCommand::OpenExternalFilePicker => self.show_open_file_popup(),
-            SidebarCommand::OpenExternalFolderPicker => self.show_open_folder_popup(),
+            SidebarCommand::OpenExternalFolderPicker => self.show_add_folder_to_workspace_popup(),
             SidebarCommand::OpenFolderInNewWindow(folder) => match folder {
                 Some(path) => self.open_folder_in_new_window(&path),
                 None => self.show_open_folder_popup(),
             },
             SidebarCommand::RemoveExternal => self.remove_folder_from_workspace(None),
-            SidebarCommand::RemoveFolderFromWorkspace(target) => {
-                let actual_target = target.or_else(|| {
-                    self.sidebar_host
-                        .get_plugin("explorer")
-                        .and_then(|p| p.get_selected_path())
-                });
-                self.remove_folder_from_workspace(actual_target.as_deref());
-            }
+            SidebarCommand::RemoveFolderFromWorkspace(target) => match target {
+                Some(path) => self.remove_folder_from_workspace(Some(&path)),
+                None => {
+                    if self.workspace_roots.len() <= 1 {
+                        self.remove_folder_from_workspace(None);
+                    } else {
+                        self.show_remove_folder_from_workspace_popup();
+                    }
+                }
+            },
             SidebarCommand::SplitVertical => self.split_active_pane(SplitDirection::Vertical),
             SidebarCommand::SplitHorizontal => self.split_active_pane(SplitDirection::Horizontal),
             SidebarCommand::ClosePane => self.close_focused_pane(),
@@ -141,12 +224,19 @@ impl VimaiApp {
                 let saved_name = (!name.is_empty()).then(|| name.clone());
                 self.workspace_name = saved_name.clone();
                 self.sidebar_host.notify_workspace_name(saved_name);
-                let display = if name.is_empty() {
-                    "Workspace name cleared".to_string()
-                } else {
-                    format!("Workspace saved as '{}'", name)
-                };
-                self.status_message = Some(display);
+                match self.save_workspace_state() {
+                    Ok(()) => {
+                        let display = if name.is_empty() {
+                            "Workspace saved (name cleared)".to_string()
+                        } else {
+                            format!("Workspace saved as '{}'", name)
+                        };
+                        self.status_message = Some(display);
+                    }
+                    Err(err) => {
+                        self.status_message = Some(format!("Failed to save workspace: {}", err));
+                    }
+                }
             }
             SidebarCommand::OpenFlowCanvas => {
                 let prev = self.focused.clone();

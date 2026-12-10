@@ -83,7 +83,11 @@ impl SearchPlugin {
         lines.push(format!("{}Search: {}_", query_marker, self.query));
         actions.push(SearchRowAction::SelectSearchInput);
 
-        lines.push(format!("{}Replace: {}", replace_marker, self.replacement));
+        let replace_cursor = if self.selected == 1 { "_" } else { "" };
+        lines.push(format!(
+            "{}Replace: {}{}",
+            replace_marker, self.replacement, replace_cursor
+        ));
         actions.push(SearchRowAction::SelectReplaceInput);
 
         let flag_case = format!(
@@ -173,7 +177,13 @@ impl SearchPlugin {
                     render_input_row("Search: ", &self.query, true, self.selected == 0, &theme)
                 }
                 Some(SearchRowAction::SelectReplaceInput) => {
-                    render_input_row("Replace: ", &self.replacement, false, self.selected == 1, &theme)
+                    render_input_row(
+                        "Replace: ",
+                        &self.replacement,
+                        self.selected == 1,
+                        self.selected == 1,
+                        &theme,
+                    )
                 }
                 Some(SearchRowAction::ToggleCaseOrWord)
                 | Some(SearchRowAction::ToggleCaseInsensitive)

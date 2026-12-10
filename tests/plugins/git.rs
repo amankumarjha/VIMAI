@@ -287,3 +287,264 @@ fn git_plugin_renders_and_initializes() {
     assert!(lines.iter().any(|l| l.contains("[Checkout New Branch]")));
     assert!(lines.iter().any(|l| l.contains("[Git Push]")));
 }
+
+#[test]
+fn git_plugin_commit_mode_reports_errors_and_commits_staged_changes() {
+    use vimai::plugins::SidebarCommand;
+
+    let dir = tempdir().unwrap();
+    init_test_git_repo(dir.path());
+    // Ensure no external AI key triggers auto-commit during manual commit test
+    std::fs::write(
+        dir.path().join(".env"),
+        "OPENAI_BASE_URL=https://api.openai.com/v1\nOPENAI_API_KEY=\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("README.md"), "# Updated").unwrap();
+
+    let cfg = Config::default();
+    let mut plugin = GitPlugin::new(dir.path());
+    assert!(plugin.entries.iter().any(|e| e.path.ends_with("README.md")));
+
+    // Committing without staging gives explicit error status and asks for commit message
+    plugin.execute_by_index(2, &cfg);
+    assert!(plugin.commit_mode);
+    for ch in "update readme".chars() {
+        plugin.handle_key(KeyCode::Char(ch), KeyModifiers::empty(), &cfg);
+    }
+    let fail_cmds = plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg);
+    assert!(fail_cmds.iter().any(|c| matches!(
+        c,
+        SidebarCommand::SetStatus(msg) if msg.contains("Commit failed:")
+    )));
+    assert_eq!(plugin.commit_message, "update readme");
+
+    // Stage README.md and commit -> succeeds with summary status and clears working tree
+    let _ = Command::new("git")
+        .args(["add", "README.md"])
+        .current_dir(dir.path())
+        .output();
+    plugin.refresh();
+    plugin.execute_by_index(2, &cfg);
+    assert!(plugin.commit_mode);
+    let ok_cmds = plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg);
+    assert!(ok_cmds.iter().any(|c| matches!(
+        c,
+        SidebarCommand::SetStatus(msg) if !msg.contains("Commit failed:")
+    )));
+    assert!(plugin.commit_message.is_empty());
+    assert!(!plugin.entries.iter().any(|e| e.path.ends_with("README.md")));
+}
+
+#[test]
+fn git_plugin_on_roots_changed_switches_to_added_git_repo() {
+    let non_git = tempdir().unwrap();
+    let git_repo = tempdir().unwrap();
+    init_test_git_repo(git_repo.path());
+
+    let mut plugin = GitPlugin::new(non_git.path());
+    plugin.checkout_new_branch("non-existent-ignored").ok();
+    plugin.on_roots_changed(&[non_git.path().to_path_buf(), git_repo.path().to_path_buf()]);
+
+    let branches = query_branches(git_repo.path());
+    assert!(branches.contains(&plugin.current_branch));
+}
+
+#[test]
+fn git_plugin_commit_falls_back_to_prompt_when_ai_unreachable() {
+    use std::net::TcpListener;
+    use vimai::plugins::SidebarCommand;
+
+    let closed_port = {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+
+    let dir = tempdir().unwrap();
+    init_test_git_repo(dir.path());
+    std::fs::write(
+        dir.path().join(".env"),
+        format!("OPENAI_BASE_URL=http://127.0.0.1:{}/v1\n", closed_port),
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("README.md"), "# Offline AI Fallback").unwrap();
+    let _ = Command::new("git")
+        .args(["add", "README.md"])
+        .current_dir(dir.path())
+        .output();
+
+    let cfg = Config::default();
+    let mut plugin = GitPlugin::new(dir.path());
+    let cmds = plugin.execute_by_index(2, &cfg);
+
+    assert!(plugin.commit_mode, "Unreachable AI must ask for commit message");
+    assert!(cmds.iter().any(|c| matches!(
+        c,
+        SidebarCommand::SetStatus(msg) if msg.contains("AI unavailable")
+    )));
+}
+
+#[test]
+fn git_plugin_commit_auto_generates_and_commits_when_ai_reachable() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use vimai::plugins::SidebarCommand;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut data = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let mut content_len = None;
+            let mut header_end = None;
+            while let Ok(n) = stream.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                data.extend_from_slice(&chunk[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = Some(pos + 4);
+                        let headers = String::from_utf8_lossy(&data[..pos]);
+                        for line in headers.lines() {
+                            if let Some((k, v)) = line.split_once(':') {
+                                if k.trim().eq_ignore_ascii_case("Content-Length") {
+                                    content_len = v.trim().parse::<usize>().ok();
+                                }
+                            }
+                        }
+                    }
+                }
+                if let (Some(he), Some(cl)) = (header_end, content_len) {
+                    if data.len() >= he + cl {
+                        break;
+                    }
+                } else if header_end.is_some() && content_len.is_none() {
+                    break;
+                }
+            }
+            let req = String::from_utf8_lossy(&data).to_string();
+            let body = r#"{"id":"1","object":"chat.completion","model":"gpt-4o","choices":[{"index":0,"message":{"role":"assistant","content":"\"feat: update readme via ai\""},"finish_reason":"stop"}]}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.flush();
+            req
+        } else {
+            String::new()
+        }
+    });
+
+    let dir = tempdir().unwrap();
+    init_test_git_repo(dir.path());
+    std::fs::write(
+        dir.path().join(".env"),
+        format!("OPENAI_BASE_URL=http://127.0.0.1:{}/v1\n", port),
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("README.md"), "# Auto AI Commit").unwrap();
+    let _ = Command::new("git")
+        .args(["add", "README.md"])
+        .current_dir(dir.path())
+        .output();
+
+    let cfg = Config::default();
+    let mut plugin = GitPlugin::new(dir.path());
+    let cmds = plugin.execute_by_index(2, &cfg);
+
+    let req_seen = handle.join().unwrap();
+    assert!(req_seen.contains("POST /v1/chat/completions"));
+    assert!(req_seen.contains("Auto AI Commit"));
+    assert!(!plugin.commit_mode, "Reachable AI must commit automatically without asking");
+    assert!(cmds.iter().any(|c| matches!(
+        c,
+        SidebarCommand::SetStatus(msg) if msg.starts_with("AI committed:")
+    )));
+
+    let log_out = Command::new("git")
+        .args(["log", "-1", "--pretty=%s"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let latest_msg = String::from_utf8_lossy(&log_out.stdout).trim().to_string();
+    assert_eq!(latest_msg, "feat: update readme via ai");
+}
+
+#[test]
+fn git_plugin_shows_all_workspace_folders_and_switches_repos() {
+    let base = tempdir().unwrap();
+    let repo_a = base.path().join("repo_a");
+    let repo_b = base.path().join("repo_b");
+    let non_git = base.path().join("notes");
+    std::fs::create_dir_all(&repo_a).unwrap();
+    std::fs::create_dir_all(&repo_b).unwrap();
+    std::fs::create_dir_all(&non_git).unwrap();
+
+    init_test_git_repo(&repo_a);
+    init_test_git_repo(&repo_b);
+    let _ = Command::new("git")
+        .args(["checkout", "-b", "feature/ui"])
+        .current_dir(&repo_b)
+        .output();
+    std::fs::write(repo_b.join("app.rs"), "fn main() {}\n").unwrap();
+
+    let cfg = Config::default();
+    let mut plugin = GitPlugin::new(&repo_a);
+    plugin.on_roots_changed(&[repo_a.clone(), repo_b.clone(), non_git.clone()]);
+
+    let plain = plugin.render_lines(60).join("\n");
+    assert!(plain.contains("Workspace Folders (3):"));
+    assert!(plain.contains("repo_a"));
+    assert!(plain.contains("(clean)"));
+    assert!(plain.contains("repo_b"));
+    assert!(plain.contains("[feature/ui] (1 chg)"));
+    assert!(plain.contains("notes (no git)"));
+
+    let styled_text: String = plugin
+        .render_styled_lines(60)
+        .into_iter()
+        .map(|l| l.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(styled_text.contains("Workspace Folders (3):"));
+    assert!(styled_text.contains("repo_b"));
+    assert!(styled_text.contains("notes"));
+
+    // Click row 2 (repo_b) -> switches active repo to repo_b and displays its file entry
+    let _ = plugin.handle_click(2, &cfg);
+    assert_eq!(plugin.active_repo(), repo_b.as_path());
+    assert_eq!(plugin.current_branch, "feature/ui");
+    assert!(plugin.entries.iter().any(|e| e.path.ends_with("app.rs")));
+
+    // Row offset is 3+2=5, so [Stage All] is at row 2+5 = 7
+    let _ = plugin.handle_click(7, &cfg);
+    assert!(plugin.entries.iter().any(|e| e.path.ends_with("app.rs") && e.staged));
+
+    // Selecting non-git folder via keyboard Down + Enter shows `(no git)` branch state safely
+    plugin.selected = 2;
+    let _ = plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg);
+    assert_eq!(plugin.active_repo(), non_git.as_path());
+    assert!(plugin
+        .render_lines(60)
+        .iter()
+        .any(|l| l.contains("Branch: none (notes, no git)")));
+}
+
+#[test]
+fn git_plugin_shows_single_folder_header_and_relative_entry_paths() {
+    let base = tempdir().unwrap();
+    let repo = base.path().join("my_project");
+    std::fs::create_dir_all(repo.join("src/nested")).unwrap();
+    init_test_git_repo(&repo);
+    std::fs::write(repo.join("src/nested/mod.rs"), "pub fn ok() {}\n").unwrap();
+
+    let plugin = GitPlugin::new(&repo);
+    let plain = plugin.render_lines(60);
+    assert!(plain[0].contains("my_project"));
+    assert!(plain[0].contains("Branch:"));
+    assert!(plain.iter().any(|l| l.contains("src/nested/mod.rs")));
+}

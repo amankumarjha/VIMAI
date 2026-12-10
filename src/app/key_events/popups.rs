@@ -3,7 +3,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use crate::shared::{handle_simple_text_input_key, TextInputAction};
 use crate::ui::{navigate_list_index, ListNavMode};
 
-use super::super::types::VimaiApp;
+use super::super::types::{OpenFolderPopupMode, VimaiApp};
 
 #[derive(Clone, Copy)]
 enum SuggestionKind {
@@ -51,6 +51,35 @@ impl VimaiApp {
             SuggestionKind::Folder => self.filtered_folder_suggestions(),
             SuggestionKind::File => self.filtered_file_suggestions(),
         };
+        let can_browse_dirs = matches!(kind, SuggestionKind::Folder)
+            && self.open_folder_popup.mode != OpenFolderPopupMode::RemoveFromWorkspace;
+        if code == KeyCode::Left && modifiers.is_empty() && can_browse_dirs {
+            if let Some(parent) = self.folder_popup_parent_dir() {
+                let mut s = parent.display().to_string();
+                if !s.ends_with('/') {
+                    s.push('/');
+                }
+                self.open_folder_popup.input = s;
+                self.open_folder_popup.selected_index = 0;
+                self.clamp_open_folder_selection();
+            }
+            return;
+        }
+
+        let multi_select = matches!(kind, SuggestionKind::Folder)
+            && matches!(
+                self.open_folder_popup.mode,
+                OpenFolderPopupMode::AddToWorkspace | OpenFolderPopupMode::RemoveFromWorkspace
+            );
+        if multi_select
+            && code == KeyCode::Char(' ')
+            && (modifiers.is_empty() || modifiers == KeyModifiers::CONTROL)
+            && (!filtered.is_empty() || modifiers == KeyModifiers::CONTROL)
+        {
+            self.toggle_open_folder_selection();
+            return;
+        }
+
         let count = filtered.len();
         let (input, selected) = match kind {
             SuggestionKind::Folder => (
@@ -75,9 +104,15 @@ impl VimaiApp {
             return;
         }
 
-        if code == KeyCode::Tab {
+        if code == KeyCode::Tab || (code == KeyCode::Right && modifiers.is_empty() && can_browse_dirs) {
             if let Some(path) = filtered.get(*selected) {
-                *input = path.display().to_string();
+                let mut completed = path.display().to_string();
+                let is_dir = can_browse_dirs || (matches!(kind, SuggestionKind::File) && path.is_dir());
+                if is_dir && !completed.ends_with('/') {
+                    completed.push('/');
+                }
+                *input = completed;
+                *selected = 0;
                 match kind {
                     SuggestionKind::Folder => self.clamp_open_folder_selection(),
                     SuggestionKind::File => self.clamp_open_file_selection(),

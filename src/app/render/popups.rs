@@ -11,11 +11,11 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::ui::{
     centered_rect, compute_scroll_window,
-    icons::{GLYPH_FILE, GLYPH_FOLDER},
+    icons::{GLYPH_CHECK, GLYPH_FILE, GLYPH_FOLDER},
     UiTheme,
 };
 
-use super::super::types::VimaiApp;
+use super::super::types::{OpenFolderPopupMode, VimaiApp};
 
 struct SuggestionPopupSpec<'a> {
     title: String,
@@ -25,6 +25,8 @@ struct SuggestionPopupSpec<'a> {
     empty_hint: &'a str,
     item_glyph: &'a str,
     footer_hint: &'a str,
+    multi_select: bool,
+    selected_paths: &'a [PathBuf],
 }
 
 impl VimaiApp {
@@ -72,14 +74,40 @@ impl VimaiApp {
 
         if self.open_folder_popup.is_visible {
             let filtered = self.filtered_folder_suggestions();
-            let spec = SuggestionPopupSpec {
-                title: self.with_a11y_role("DIALOG", "Open Folder (New Window)"),
-                border_fg: modal_info_fg,
-                prompt_line: " Enter folder path to open in a new window: ",
-                count_verb: "available",
-                empty_hint: "   No matching folders — press Enter to create/open typed path",
-                item_glyph: GLYPH_FOLDER,
-                footer_hint: " [Enter: Open in New Window | Esc: Cancel | Tab: Complete | Ctrl+U: Clear]",
+            let spec = match self.open_folder_popup.mode {
+                OpenFolderPopupMode::NewWindow => SuggestionPopupSpec {
+                    title: self.with_a11y_role("DIALOG", "Open Folder (New Window)"),
+                    border_fg: modal_info_fg,
+                    prompt_line: " Enter folder path to open in a new window: ",
+                    count_verb: "available",
+                    empty_hint: "   No matching folders — press Enter to create/open typed path",
+                    item_glyph: GLYPH_FOLDER,
+                    footer_hint: " [Enter: Open in New Window | Esc: Cancel | Tab: Complete | Ctrl+U: Clear]",
+                    multi_select: false,
+                    selected_paths: &[],
+                },
+                OpenFolderPopupMode::AddToWorkspace => SuggestionPopupSpec {
+                    title: self.with_a11y_role("DIALOG", "Add Folder to Workspace"),
+                    border_fg: modal_sel_fg,
+                    prompt_line: " Enter folder path to add to workspace: ",
+                    count_verb: "available",
+                    empty_hint: "   No matching folders — type a valid folder path or Esc to cancel",
+                    item_glyph: GLYPH_FOLDER,
+                    footer_hint: " [Enter: Add | Space: Select | ←/→/Tab: Browse | Esc: Cancel | Ctrl+U: Clear]",
+                    multi_select: true,
+                    selected_paths: &self.open_folder_popup.selected_paths,
+                },
+                OpenFolderPopupMode::RemoveFromWorkspace => SuggestionPopupSpec {
+                    title: self.with_a11y_role("DIALOG", "Remove Folder from Workspace"),
+                    border_fg: modal_info_fg,
+                    prompt_line: " Select workspace folder to remove: ",
+                    count_verb: "in workspace",
+                    empty_hint: "   No matching workspace folders — press Esc to cancel",
+                    item_glyph: GLYPH_FOLDER,
+                    footer_hint: " [Enter: Remove | Space: Select | ↑/↓: Move | Esc: Cancel | Ctrl+U: Clear]",
+                    multi_select: true,
+                    selected_paths: &self.open_folder_popup.selected_paths,
+                },
             };
             cursor = self.render_suggestion_popup(
                 f,
@@ -102,6 +130,8 @@ impl VimaiApp {
                 empty_hint: "   No matching files — press Enter to open typed path or Esc to cancel",
                 item_glyph: GLYPH_FILE,
                 footer_hint: " [Enter: Open in Editor | Esc: Cancel | Tab: Complete | Ctrl+U: Clear]",
+                multi_select: false,
+                selected_paths: &[],
             };
             cursor = self.render_suggestion_popup(
                 f,
@@ -195,6 +225,16 @@ impl VimaiApp {
         let max_visible = popup_rect.height.saturating_sub(7).max(1) as usize;
         let scroll = compute_scroll_window(selected_index, total_sugg, max_visible);
 
+        let selected_summary = if spec.multi_select && !spec.selected_paths.is_empty() {
+            format!(", {} selected", spec.selected_paths.len())
+        } else {
+            String::new()
+        };
+        let hint_tail = if spec.multi_select {
+            "↑/↓/Home/End, Space select"
+        } else {
+            "↑/↓/Home/End, Tab complete"
+        };
         let mut popup_lines = vec![
             Line::from(vec![Span::styled(
                 spec.prompt_line,
@@ -212,15 +252,17 @@ impl VimaiApp {
             Line::from(Span::styled(
                 if total_sugg > max_visible {
                     format!(
-                        " Suggestions ({}-{} of {}, ↑/↓/PgUp/PgDn/Home/End, Tab complete):",
+                        " Suggestions ({}-{} of {}{}, ↑/↓/PgUp/PgDn/Home/End, {}):",
                         scroll + 1,
                         (scroll + max_visible).min(total_sugg),
-                        total_sugg
+                        total_sugg,
+                        selected_summary,
+                        if spec.multi_select { "Space select" } else { "Tab complete" }
                     )
                 } else {
                     format!(
-                        " Suggestions ({} {}, ↑/↓/Home/End, Tab complete):",
-                        total_sugg, spec.count_verb
+                        " Suggestions ({} {}{}, {}):",
+                        total_sugg, spec.count_verb, selected_summary, hint_tail
                     )
                 },
                 Style::default().fg(modal_info_fg),
@@ -235,7 +277,13 @@ impl VimaiApp {
         } else {
             for (idx, suggestion) in filtered.iter().enumerate().skip(scroll).take(max_visible) {
                 let is_selected = idx == selected_index;
+                let is_checked = spec.multi_select && spec.selected_paths.contains(suggestion);
                 let marker = if is_selected { "> " } else { "  " };
+                let checked_tag = if is_checked && theme.uses_roles {
+                    " [CHECKED]"
+                } else {
+                    ""
+                };
                 let pos_tag = if is_selected && theme.uses_roles {
                     format!(" [OPTION {}/{} SELECTED]", idx + 1, total_sugg)
                 } else {
@@ -243,17 +291,25 @@ impl VimaiApp {
                 };
                 let icon = if theme.screen_reader {
                     String::new()
+                } else if spec.multi_select {
+                    let box_mark = if is_checked { GLYPH_CHECK } else { " " };
+                    format!("[{}] {} ", box_mark, spec.item_glyph)
                 } else {
                     format!("{} ", spec.item_glyph)
                 };
                 let style = if is_selected {
                     theme.selected_list_row_style()
+                } else if is_checked {
+                    Style::default().fg(theme.fg_success)
                 } else {
                     Style::default().fg(theme.fg_primary)
                 };
                 popup_lines.push(Line::from(vec![
                     Span::styled(marker, style),
-                    Span::styled(format!("{}{}{}", icon, suggestion.display(), pos_tag), style),
+                    Span::styled(
+                        format!("{}{}{}{}", icon, suggestion.display(), checked_tag, pos_tag),
+                        style,
+                    ),
                 ]));
             }
         }

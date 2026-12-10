@@ -8,11 +8,14 @@ services:
     network_mode: host
     userns_mode: keep-id
     user: "${VIMAI_UID:-1000}:${VIMAI_GID:-1000}"
+    security_opt:
+      - label=disable
     stdin_open: true
     tty: true
     working_dir: ${PWD:-/workspace}
     environment:
       - HOME=/tmp/vimai-home
+      - VIMAI_HOST_HOME=${HOME:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
       - OPENAI_MODEL=${OPENAI_MODEL:-}
@@ -22,4 +25,5 @@ services:
       - COLORTERM=truecolor
     volumes:
       - .:${PWD:-/workspace}:z
+      - ${HOME:-/tmp/vimai-home}:${HOME:-/tmp/vimai-home}
     command: ["vimai"]

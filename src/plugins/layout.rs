@@ -29,7 +29,7 @@ impl LayoutPlugin {
     pub fn new() -> Self {
         let actions = vec![
             LayoutAction { label: "Split Pane Vertically", shortcut: "Alt+v", command: SidebarCommand::SplitVertical },
-            LayoutAction { label: "Split Pane Horizontally", shortcut: "Alt+Space", command: SidebarCommand::SplitHorizontal },
+            LayoutAction { label: "Split Pane Horizontally", shortcut: "Alt+h", command: SidebarCommand::SplitHorizontal },
             LayoutAction { label: "Close Pane", shortcut: "Alt+w / Ctrl+w", command: SidebarCommand::ClosePane },
             LayoutAction { label: "New Tab", shortcut: "Alt+t", command: SidebarCommand::NewTab },
             LayoutAction { label: "Increase Pane Width", shortcut: "Alt+Right", command: SidebarCommand::ResizeWidthIncrease },

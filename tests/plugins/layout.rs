@@ -70,11 +70,17 @@ fn layout_plugin_render_lines_count() {
     let plugin = LayoutPlugin::new();
     // At width 80 (unwrapped), all 9 actions fit on single lines
     assert_eq!(plugin.render_lines(80).len(), 9);
-    // At width 40, action 2 (Split Pane Horizontally) wraps to 2 lines
-    let lines = plugin.render_lines(40);
-    assert_eq!(lines.len(), 10);
-    for line in &lines {
+    // At width 40, all 9 actions fit cleanly without overflow
+    let lines40 = plugin.render_lines(40);
+    assert_eq!(lines40.len(), 9);
+    for line in &lines40 {
         assert!(line.chars().count() <= 40, "Line exceeds width 40: {:?}", line);
+    }
+    // At width 32, action 2 (Split Pane Horizontally) wraps to 2 lines
+    let lines32 = plugin.render_lines(32);
+    assert!(lines32.len() > 9);
+    for line in &lines32 {
+        assert!(line.chars().count() <= 32, "Line exceeds width 32: {:?}", line);
     }
 }
 
@@ -84,7 +90,7 @@ fn layout_plugin_render_lines_content() {
     let lines = plugin.render_lines(40);
     assert!(lines[0].contains("Split Pane Vertically"));
     assert!(lines[1].contains("Split Pane Horizontally"));
-    assert!(lines[2].contains("[Alt+Space]"));
+    assert!(lines[1].contains("[Alt+h]"));
 }
 
 #[test]
@@ -133,16 +139,16 @@ fn layout_plugin_navigation_and_actions() {
 
     assert_eq!(plugin.render_lines(80).len(), 9);
     let lines = plugin.render_lines(40);
-    assert_eq!(lines.len(), 10);
+    assert_eq!(lines.len(), 9);
     for line in &lines {
         assert!(line.chars().count() <= 40, "Line exceeds width 40: {:?}", line);
     }
     assert!(lines[0].contains("Split Pane Vertically"));
     assert!(lines[1].contains("Split Pane Horizontally"));
-    assert!(lines[2].contains("[Alt+Space]"));
+    assert!(lines[1].contains("[Alt+h]"));
 
     assert_eq!(plugin.handle_click(1, &cfg), vec![SidebarCommand::SplitHorizontal]);
-    assert_eq!(plugin.handle_click(2, &cfg), vec![SidebarCommand::SplitHorizontal]);
-    assert_eq!(plugin.handle_click(3, &cfg), vec![SidebarCommand::ClosePane]);
+    assert_eq!(plugin.handle_click(2, &cfg), vec![SidebarCommand::ClosePane]);
+    assert_eq!(plugin.handle_click(3, &cfg), vec![SidebarCommand::NewTab]);
 }
 

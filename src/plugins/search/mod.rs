@@ -3,6 +3,7 @@ pub mod render;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -59,26 +60,32 @@ impl SearchPlugin {
         }
     }
 
-    pub fn execute_search(&mut self) {
-        self.results.clear();
+    fn build_search_regex(&self) -> Option<regex::Regex> {
         if self.query.is_empty() {
-            return;
+            return None;
         }
-
         let regex_pattern = if self.whole_word {
             format!(r"\b{}\b", regex::escape(&self.query))
         } else {
             regex::escape(&self.query)
         };
-
         let mut builder = regex::RegexBuilder::new(&regex_pattern);
         builder.case_insensitive(self.case_insensitive);
-        let Ok(re) = builder.build() else {
+        builder.build().ok()
+    }
+
+    pub fn execute_search(&mut self) {
+        self.results.clear();
+        let Some(re) = self.build_search_regex() else {
             return;
         };
 
+        let mut seen_files = HashSet::new();
         for root in &self.roots {
             for path in walk_workspace_files(root, 10, false) {
+                if !seen_files.insert(path.clone()) {
+                    continue;
+                }
                 if let Ok(content) = fs::read_to_string(&path) {
                     for (idx, line) in content.lines().enumerate() {
                         if re.is_match(line) {
@@ -95,6 +102,41 @@ impl SearchPlugin {
                 }
             }
         }
+    }
+
+    /// Replaces all workspace occurrences matching `self.query` with `self.replacement`.
+    /// Returns `(occurrences_replaced, files_modified)`.
+    pub fn execute_replace(&mut self) -> (usize, usize) {
+        let Some(re) = self.build_search_regex() else {
+            return (0, 0);
+        };
+
+        let mut total_occurrences = 0usize;
+        let mut files_modified = 0usize;
+        let mut seen_files = HashSet::new();
+
+        for root in &self.roots {
+            for path in walk_workspace_files(root, 10, false) {
+                if !seen_files.insert(path.clone()) {
+                    continue;
+                }
+                let Ok(content) = fs::read_to_string(&path) else {
+                    continue;
+                };
+                let count = re.find_iter(&content).count();
+                if count == 0 {
+                    continue;
+                }
+                let replaced = re.replace_all(&content, regex::NoExpand(&self.replacement));
+                if fs::write(&path, replaced.as_ref()).is_ok() {
+                    total_occurrences += count;
+                    files_modified += 1;
+                }
+            }
+        }
+
+        self.execute_search();
+        (total_occurrences, files_modified)
     }
 }
 

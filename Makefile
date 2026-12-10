@@ -6,6 +6,10 @@ HOST_UID        := $(shell id -u)
 HOST_GID        := $(shell id -g)
 USER_FLAG       := --user $(HOST_UID):$(HOST_GID)
 VOLUME_SUFFIX   := $(if $(filter 1,$(IS_PODMAN)),:z,)
+# Disable SELinux container confinement on Podman so $(HOME) can be mounted without relabeling host files (:z).
+SECURITY_OPT_FLAG := $(if $(filter 1,$(IS_PODMAN)),--security-opt label=disable,)
+HOST_HOME_ENV     := $(if $(HOME),-e VIMAI_HOST_HOME="$(HOME)",)
+HOST_HOME_MOUNT   := $(if $(and $(HOME),$(filter-out $(CURDIR),$(HOME))),-v "$(HOME):$(HOME)",)
 DEV_IMAGE       := vimai-dev-env
 DEV_CONTAINER   := vimai-dev
 PROD_IMAGE      := vimai:prod
@@ -34,7 +38,9 @@ dev: clean-dev dev-build
 		--network=host \
 		$(USERNS_FLAG) \
 		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
 		-e HOME=/tmp/vimai-home \
+		$(HOST_HOME_ENV) \
 		-e TERM=xterm-256color \
 		-e COLORTERM=truecolor \
 		-e OPENAI_API_KEY=$${OPENAI_API_KEY:-} \
@@ -42,6 +48,7 @@ dev: clean-dev dev-build
 		-e OPENAI_MODEL=$${OPENAI_MODEL:-} \
 		-e OPENAI_MODEL_PROVIDER=$${OPENAI_MODEL_PROVIDER:-} \
 		-e VIMAI_WORKSPACE_NAME=$(notdir $(CURDIR)) \
+		$(HOST_HOME_MOUNT) \
 		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
 		-v vimai-cargo-cache:/usr/local/cargo/registry \
 		-v vimai-target-cache:$(CURDIR)/target \
@@ -57,10 +64,13 @@ shell: dev-build
 		--network=host \
 		$(USERNS_FLAG) \
 		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
 		-e HOME=/tmp/vimai-home \
+		$(HOST_HOME_ENV) \
 		-e TERM=xterm-256color \
 		-e COLORTERM=truecolor \
 		-e VIMAI_WORKSPACE_NAME=$(notdir $(CURDIR)) \
+		$(HOST_HOME_MOUNT) \
 		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
 		-v vimai-cargo-cache:/usr/local/cargo/registry \
 		-v vimai-target-cache:$(CURDIR)/target \
@@ -78,7 +88,9 @@ run: clean-prod build
 		--network=host \
 		$(USERNS_FLAG) \
 		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
 		-e HOME=/tmp/vimai-home \
+		$(HOST_HOME_ENV) \
 		-e TERM=xterm-256color \
 		-e COLORTERM=truecolor \
 		-e OPENAI_API_KEY=$${OPENAI_API_KEY:-} \
@@ -86,6 +98,7 @@ run: clean-prod build
 		-e OPENAI_MODEL=$${OPENAI_MODEL:-} \
 		-e OPENAI_MODEL_PROVIDER=$${OPENAI_MODEL_PROVIDER:-} \
 		-e VIMAI_WORKSPACE_NAME=$(notdir $(CURDIR)) \
+		$(HOST_HOME_MOUNT) \
 		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
 		-w $(CURDIR) \
 		$(PROD_IMAGE)

@@ -27,7 +27,7 @@ impl GitPlugin {
                     self.commit_mode = false;
                     self.commit_message.clear();
                 }
-                TextInputAction::Submit => self.commit(),
+                TextInputAction::Submit => return self.commit_action(),
                 TextInputAction::Changed | TextInputAction::None => {}
             }
             return Vec::new();
@@ -120,7 +120,7 @@ impl GitPlugin {
         }
 
         if modifiers.is_empty() {
-            if code == KeyCode::Enter {
+            if code == KeyCode::Enter || (code == KeyCode::Char(' ') && self.selected < self.action_offset()) {
                 return self.execute_by_index(self.selected, config);
             }
             if let Some(next) = navigate_list_index(
@@ -137,10 +137,18 @@ impl GitPlugin {
     }
 
     pub(super) fn handle_git_click(&mut self, row: usize, config: &Config) -> Vec<SidebarCommand> {
+        let action_offset = self.action_offset();
+        let row_offset = self.repo_row_offset();
+
+        if self.has_multiple_repos() && (1..=self.repo_roots.len()).contains(&row) {
+            return self.execute_by_index(row - 1, config);
+        }
+
         if self.checkout_existing_mode {
             let filtered = self.filtered_existing_branches();
-            if row >= 9 && row < 9 + filtered.len() {
-                let target = filtered[row - 9].clone();
+            let branch_start = 9 + row_offset;
+            if row >= branch_start && row < branch_start + filtered.len() {
+                let target = filtered[row - branch_start].clone();
                 self.checkout_existing_mode = false;
                 self.checkout_existing_input.clear();
                 let res = self.checkout_branch(&target);
@@ -149,15 +157,19 @@ impl GitPlugin {
             }
         }
 
-        if (2..=7).contains(&row) {
-            self.execute_by_index(row - 2, config)
-        } else if row >= 10
+        let actions_start = 2 + row_offset;
+        let actions_end = 7 + row_offset;
+        let entries_start = 10 + row_offset;
+
+        if (actions_start..=actions_end).contains(&row) {
+            self.execute_by_index(action_offset + (row - actions_start), config)
+        } else if row >= entries_start
             && !self.commit_mode
             && !self.checkout_new_mode
             && !self.checkout_existing_mode
         {
-            self.execute_by_index(6 + (row - 10), config)
-        } else if row < 6 {
+            self.execute_by_index(action_offset + 6 + (row - entries_start), config)
+        } else if !self.has_multiple_repos() && row < 6 {
             self.execute_by_index(row, config)
         } else {
             Vec::new()

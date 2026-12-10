@@ -199,4 +199,41 @@ fn search_plugin_executes_search() {
     assert!(plugin.results[0].line_text.contains("needle in haystack"));
 }
 
+#[test]
+fn search_plugin_replace_updates_files_and_returns_status() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    use vimai::config::Config;
+    use vimai::plugins::SidebarCommand;
+
+    let dir = tempdir().unwrap();
+    let f1 = dir.path().join("a.rs");
+    let f2 = dir.path().join("b.rs");
+    fs::write(&f1, "fn old_fn() {}\nlet x = old_fn();\n").unwrap();
+    fs::write(&f2, "use crate::old_fn;\n").unwrap();
+
+    let cfg = Config::default();
+    let mut plugin = SearchPlugin::new(dir.path());
+    plugin.query = "old_fn".to_string();
+    plugin.execute_search();
+    assert_eq!(plugin.results.len(), 3);
+
+    // Move to Replace row (index 1) and verify active cursor renders on Replace line
+    plugin.handle_key(KeyCode::Down, KeyModifiers::empty(), &cfg);
+    assert_eq!(plugin.selected_index(), Some(1));
+    for ch in "new_fn".chars() {
+        plugin.handle_key(KeyCode::Char(ch), KeyModifiers::empty(), &cfg);
+    }
+    let lines = plugin.render_lines(80);
+    assert!(lines[1].contains("Replace: new_fn_"));
+
+    let cmds = plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg);
+    assert!(cmds.iter().any(|c| matches!(
+        c,
+        SidebarCommand::SetStatus(msg) if msg.contains("Replaced 3 occurrence(s) in 2 file(s)")
+    )));
+    assert_eq!(fs::read_to_string(&f1).unwrap(), "fn new_fn() {}\nlet x = new_fn();\n");
+    assert_eq!(fs::read_to_string(&f2).unwrap(), "use crate::new_fn;\n");
+    assert!(plugin.results.is_empty());
+}
+
 

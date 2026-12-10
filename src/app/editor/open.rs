@@ -12,12 +12,14 @@ impl VimaiApp {
     pub fn open_file_in_editor_with_focus(
         &mut self,
         path: &Path,
-        _line: Option<usize>,
+        line: Option<usize>,
         focus: bool,
     ) {
         process_swap_files(path, &self.config.explorer.swap_file_action, &self.cwd);
         let target_pane = self.resolve_editor_target_pane_id();
         let escaped_path = self.format_vim_path(path);
+        let line_flag = line.filter(|&l| l > 0).map(|l| format!("+{} ", l)).unwrap_or_default();
+        let line_ex = line.filter(|&l| l > 0).map(|l| format!(":{}\r", l)).unwrap_or_default();
 
         let already_active = self.active_file.as_deref() == Some(path);
         let prev_file_modified = self.is_active_file_modified();
@@ -40,16 +42,16 @@ impl VimaiApp {
             let cmd = if let Some(ref orig_path) = orig_diff_file {
                 self.editor_diff_launch_cmd(&escaped_path, orig_path)
             } else if focus {
-                format!("{} {}", editor_cmd, escaped_path)
+                format!("{} {}{}", editor_cmd, line_flag, escaped_path)
             } else {
-                format!("{} -n {}", editor_cmd, escaped_path)
+                format!("{} -n {}{}", editor_cmd, line_flag, escaped_path)
             };
             let dims = self.current_pane_dims(target_pane);
             self.spawn_pane_session(target_pane, &cmd, Some(dims));
         } else {
             let diff_ex = orig_diff_file
                 .as_deref()
-                .map(|orig| self.editor_diff_ex_cmd(&escaped_path, orig));
+                .map(|orig| format!("{}{}", self.editor_diff_ex_cmd(&escaped_path, orig), line_ex));
             let diff_launch = orig_diff_file
                 .as_deref()
                 .map(|orig| self.editor_diff_launch_cmd(&escaped_path, orig));
@@ -61,20 +63,20 @@ impl VimaiApp {
                             ex
                         } else if focus {
                             format!(
-                                "\x1b:set autoread\r:silent! only\r:diffoff!\r:edit! {}\r",
-                                escaped_path
+                                "\x1b:set autoread\r:silent! only\r:diffoff!\r:edit! {}\r{}",
+                                escaped_path, line_ex
                             )
                         } else {
                             format!(
-                                "\x1b:set autoread\r:silent! only\r:diffoff!\r:noswapfile edit! {}\r",
-                                escaped_path
+                                "\x1b:set autoread\r:silent! only\r:diffoff!\r:noswapfile edit! {}\r{}",
+                                escaped_path, line_ex
                             )
                         };
                         let _ = session.write_bytes(cmd.as_bytes());
                     }
                 } else {
                     let editor_cmd = diff_launch.unwrap_or_else(|| {
-                        format!("{} {}", Self::editor_command_name(), escaped_path)
+                        format!("{} {}{}", Self::editor_command_name(), line_flag, escaped_path)
                     });
                     let cmd = format!("\x03\x15{}\r", editor_cmd);
                     let _ = session.write_bytes(cmd.as_bytes());
