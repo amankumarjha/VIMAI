@@ -1,13 +1,13 @@
 # VIMAI
 
-> **High-Performance AI-Enhanced Terminal Multiplexer & Editor TUI in Rust**
+> **High-Performance Terminal Multiplexer, Embedded Editor, DAG Flow Canvas & Accessible TUI in Rust**
 
 [![Rust](https://img.shields.io/badge/rust-2021%20edition-orange.svg)](https://www.rust-lang.org/)
 [![Container](https://img.shields.io/badge/container-Podman%20%2F%20Docker-blue.svg)](https://podman.io/)
 [![Terminal UI](https://img.shields.io/badge/tui-Ratatui%20%2B%20Crossterm-green.svg)](https://ratatui.rs/)
 [![Version](https://img.shields.io/badge/version-1.0.0-purple.svg)](Cargo.toml)
 
-**VIMAI** is an ultra-fast, modal-driven terminal multiplexer and integrated workspace manager designed for developers who live in the terminal. Built with [Ratatui](https://ratatui.rs/), [Crossterm](https://github.com/crossterm-rs/crossterm), and [portable-pty](https://github.com/wez/wezterm/tree/main/pty), VIMAI seamlessly embeds your favorite modal editor (**Vim**, **Neovim**, or **Vi**) alongside customizable terminal split-trees, multi-tab pane groups, multi-root file management, inotify-driven live filesystem tracking, integrated Git control, and out-of-the-box AI tooling (including pre-installed Google Antigravity CLI and GitHub Copilot CLI).
+**VIMAI** is a modal-driven terminal multiplexer and integrated workspace manager built with [Ratatui](https://ratatui.rs/), [Crossterm](https://github.com/crossterm-rs/crossterm), [portable-pty](https://github.com/wez/wezterm/tree/main/pty), and [vt100](https://docs.rs/vt100). It embeds **Vim**, **Neovim**, or **Vi** alongside split terminal panes, a 7-plugin sidebar host, an interactive **Flow Canvas** (node-and-edge DAG workflow editor), live Git integration (with optional `curl`-based AI commit message generation), Linux `inotify` file watching, automatic Vim swap file cleanup, and **WCAG 2.1/2.2** accessibility modes.
 
 ---
 
@@ -15,35 +15,15 @@
 
 - [Features](#features)
 - [Architecture & Layout](#architecture--layout)
+- [CLI Flags](#cli-flags)
 - [Container Runtime & Makefile Guide](#container-runtime--makefile-guide)
-  - [Prerequisites](#prerequisites)
-  - [Makefile Targets](#makefile-targets)
-  - [Docker Compose Environments](#docker-compose-environments)
 - [Quick Start](#quick-start)
-  - [Running via Makefile (Recommended)](#running-via-makefile-recommended)
-  - [Running Natively with Cargo](#running-natively-with-cargo)
 - [Sidebar Plugins](#sidebar-plugins)
-  - [1. File Explorer (`📁`)](#1-file-explorer-)
-  - [2. Search (`🔍`)](#2-search-)
-  - [3. File Search (`📄`)](#3-file-search-)
-  - [4. Git (`🌿`)](#4-git-)
-  - [5. AI Coder (`🤖`)](#5-ai-coder-)
-  - [6. Layout (`🪟`)](#6-layout-)
-  - [7. Command Palette (`⚙️`)](#7-command-palette-️)
+- [Flow Canvas (DAG Workflow Editor)](#flow-canvas-dag-workflow-editor)
+- [Accessibility (WCAG 2.1/2.2)](#accessibility-wcag-2122)
 - [Core Subsystems](#core-subsystems)
-  - [Linux Inotify File Watcher & Silent Auto-Reload](#linux-inotify-file-watcher--silent-auto-reload)
-  - [Automatic Swap File Cleanup](#automatic-swap-file-cleanup)
-  - [Intelligent Cursor Styling & Mode Detection](#intelligent-cursor-styling--mode-detection)
-  - [Workspace State Persistence](#workspace-state-persistence)
 - [Configuration (`vimai.toml`)](#configuration-vimaitoml)
-  - [Configuration Precedence](#configuration-precedence)
-  - [Environment Variable Interpolation](#environment-variable-interpolation)
-  - [Example Configuration](#example-configuration)
 - [Keyboard Shortcuts & Navigation](#keyboard-shortcuts--navigation)
-  - [Global Hotkeys](#global-hotkeys)
-  - [Pane & Window Management](#pane--window-management)
-  - [Explorer Keybindings](#explorer-keybindings)
-  - [Mouse Support](#mouse-support)
 - [Codebase Structure](#codebase-structure)
 - [Running Tests](#running-tests)
 - [License](#license)
@@ -52,70 +32,83 @@
 
 ## Features
 
-- **Blazing Fast Native Rust Performance**: Zero-lag asynchronous PTY handling with non-blocking threads, VT100 terminal parsing (`vt100`), and smooth Ratatui rendering.
-- **Embedded Editor Host**: Directly runs Vim / Neovim inside a dedicated primary pane with child process inspection (`/proc/<pid>/task/<pid>/children`), insert-mode detection, and cursor-shape synchronization.
-- **Inotify Live File Watcher**: Event-driven Linux inotify file monitoring with atomic rename detection. Automatically triggers silent buffer reloads (`:checktime`) when files change on disk, while strictly protecting dirty/modified buffers.
-- **Automated Vim Swap File Management**: Scans and cleans stale `.swp`, `.swo`, and `.viminfo.tmp` files across the workspace when switching files, eliminating annoying Vim swap file warning dialogs.
-- **Dynamic Binary Split Trees & Tab Groups**: Unlimited horizontal and vertical splits with configurable split ratios, interactive boundary resizing, and multi-tab grouping per pane.
-- **Multi-Root Workspaces**: Add, manage, and remove multiple external project roots simultaneously. Rename files/folders (F2) and open folders in new GUI terminal windows (`ptyxis`, `gnome-terminal`, `kitty`, `alacritty`, etc.).
-- **Live Git Status & Visual Markers**: Colored tree items reflecting Git status in real time (green for untracked/added, red for modified, crossed-out red for deleted). Allows instant previewing of deleted files without dirtying git index.
-- **Container-First Workflow**: Full Podman (rootless with `--userns=keep-id`) and Docker support via a clean multi-stage `Dockerfile` and developer-focused `Makefile`. Includes live code reloading with `cargo-watch`.
-- **Pre-installed AI Tooling**: Dev and production container stages automatically bundle Google Antigravity CLI (`agy`) and GitHub Copilot CLI (`copilot`).
+- **Native Rust TUI & PTY Multiplexer**: Asynchronous PTY management (`portable-pty`) with VT100 screen parsing (`vt100`) and Ratatui rendering.
+- **Embedded Editor Host**: Runs Vim / Neovim / Vi inside the primary pane with Linux child-process detection (`/proc/<pid>/task/<pid>/children`), insert-mode detection, cursor-shape sync, and `vimdiff` multi-file comparison.
+- **Dynamic Binary Split Trees & Tab Groups**: Horizontal/vertical splits, interactive resizing, pane expand/maximize (`Alt+z`), and multi-tab pane groups.
+- **7 Built-In Sidebar Plugins**: File Explorer, Search, File Search, Git, AI Coder (default in `vimai.toml`), Layout, and Command Palette.
+- **Interactive Flow Canvas (DAG Editor)**: Visual terminal canvas for building, linking, dragging, zooming, saving (`flows/*.json`), and running sequential/parallel workflows with `Task`, `If` (`Condition`), and collapsible `Loop` cards containing AI prompts or executable scripts/commands.
+- **Live Git & Optional AI Commits**: Multi-repo workspace switching, staging/unstaging, branch checkout/creation, push (with `--set-upstream origin <branch>` fallback), and optional live OpenAI-compatible commit message generation via `curl`.
+- **Inotify Live File Watcher**: Linux `inotify` tracking for external edits and atomic renames with silent `:checktime` reloads while protecting dirty/modified buffers.
+- **Automated Vim Swap File Cleanup**: Cleans stale `.swp`/`.swo`/`.swn`/`.viminfo.tmp` files across workspace and standard swap directories while protecting dirty active buffers.
+- **WCAG 2.1/2.2 Accessibility**: High-contrast mode (`>= 7:1`), screen-reader plain headers and semantic roles, reduced-motion mode, landmark skipping (`F6`), live status region, terminal bell alerts, and OSC 9/777 notifications.
+- **Containerized Workflow**: Multi-stage `Dockerfile` (`base`, `dev`, `builder`, `prod`), Compose configs (`dev`, `uat`, `prod`), and Podman/Docker-aware `Makefile`.
 
 ---
 
 ## Architecture & Layout
 
-VIMAI structures the terminal screen into three primary functional zones, topped by interactive tabs and grounded by a live status bar:
+VIMAI divides the terminal screen into four regions:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ [ICONS]  📁  🔍  📄  🌿  🤖  🪟  ⚙️                                                  │
+│ [ICONS]  📁  🔍  📄  🌿  🤖  🪟  ⚙️                                               │
 ├──────────────┬───────────────────────────────────────────────────────────────────┤
-│ * NAV-EXPL   │ [* 1: main.rs] [+]                                                │
+│ * NAV-AICoder│ [* 1: main.rs] [+]                                                │
 │              │                                                                   │
-│ ▾ WORKSPACE  │   1  use anyhow::Result;                                          │
-│   ▾ 📁 src   │   2  use crossterm::event::{self, Event, KeyCode};                │
-│     📄 main.r│   3                                                               │
-│     📄 lib.rs│   4  fn main() -> Result<()> {                                    │
-│   📄 Cargo.t │   5      // VIMAI Primary Editor Pane                             │
-│   📄 README.m│   6  }                                                            │
-│              │                                                                   │
+│ ▸ Flows      │   1  use anyhow::Result;                                          │
+│   Summarize  │   2  use crossterm::event::{self, Event, KeyCode};                │
+│   Explain    │   3                                                               │
+│   Add Tests  │   4  fn main() -> Result<()> {                                    │
+│   Ask Copilot│   5      // Primary Pane: Editor or Flow Canvas                   │
+│              │   6  }                                                            │
 │              ├───────────────────────────────────────────────────────────────────┤
 │              │ [1: TERMINAL] [+]                                                 │
-│              │                                                                   │
 │              │ $ git status                                                      │
-│              │ On branch master                                                  │
-│              │ nothing to commit, working tree clean                             │
-│              │ $                                                                 │
 ├──────────────┴───────────────────────────────────────────────────────────────────┤
-│ VIMAI  File Search alt+e | Search alt+f | Split alt+v,h | Help alt+m           │
+│ VIMAI  File Search alt+e | Search alt+f | Split alt+v,h | Help alt+m             │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. **ICONS Panel (Top-Left, 3 rows)**: Icon switcher displaying all loaded sidebar plugins. Focusable via `0` or `sidebarNav`.
-2. **NAV Sidebar (Bottom-Left, customizable 10%–50% width)**: Active plugin panel (File Explorer, Search, File Search, Git, Layout, or Command Palette). Scrollable and interactive.
-3. **Panes Area (Right, remaining width)**: Binary split tree containing one or more pane groups.
-   - **Primary Pane (`2`)**: Dedicated Vim/Neovim editor pane.
-   - **Secondary Pane (`3`)**: Interactive shell / terminal multiplexer.
-   - **Additional Panes (`4+`)**: Created on demand via vertical (`Alt+v`) or horizontal (`Alt+h`) splits, or new tabs (`Alt+t`).
-4. **Status Bar (Bottom Row)**: Highlighting active keybindings, current base modifier, operational feedback messages, and system shortcuts.
+1. **ICONS Panel (Top-Left)**: Plugin switcher for all 7 sidebar plugins (`sidebarNav` / `0`).
+2. **NAV Sidebar (Bottom-Left)**: Active sidebar plugin panel (`sidebar` / `1`). Can be collapsed/expanded via `Alt+z` when focused.
+3. **Panes Area (Right)**: Binary split tree of pane groups:
+   - **Primary Pane (`2`)**: Embedded Vim/Neovim editor, or the interactive **Flow Canvas** when activated.
+   - **Secondary Pane (`3`)**: Interactive shell/terminal pane (optional; `pane3_right_bottom` is `""` by default in `vimai.toml`, and it can be hidden/restored in Flow mode via `Alt+z`).
+   - **Additional Panes (`4+`)**: Added via vertical (`Alt+v`) or horizontal (`Alt+h`) splits, or new tabs (`Alt+t`).
+4. **Status Bar (Bottom Row)**: Displays keybinding hints, feedback messages, pending chords, and live accessibility announcements.
+
+---
+
+## CLI Flags
+
+Defined in [src/main.rs](src/main.rs):
+
+| Flag | Description |
+|---|---|
+| `--accessible`, `--a11y` | Enable accessibility roles and live status region |
+| `--high-contrast`, `--hc` | Enable WCAG AAA (`>= 7:1`) high-contrast palette |
+| `--screen-reader`, `--sr` | Enable screen-reader plain headers and landmarks |
+| `--reduced-motion`, `--rm` | Pause animated Flow Canvas pulses |
+| `--help-accessibility`, `--a11y-help` | Print the full accessibility & WCAG guide and exit |
+| `-v`, `--version` | Print `VIMAI v1.0.0 (Rust)` and exit |
+| `-h`, `--help` | Print CLI help and exit |
+
+On startup (after handling informational flags), VIMAI calls `kill_existing_vimai_instances(&cwd)` to enforce a single instance per workspace and runs `git config --global --add safe.directory '*'` and `git config --global diff.tool vimdiff`.
 
 ---
 
 ## Container Runtime & Makefile Guide
 
-The repository includes a battle-tested `Makefile` that automatically detects whether **Podman** or **Docker** is installed, configuring user namespaces (`--userns=keep-id`) and volume mount flags (`:z`) accordingly.
+The `Makefile` automatically detects **Podman** (preferred on Linux, adding `--userns=keep-id`, `:z`, and `--security-opt label=disable`) or **Docker**, and runs containers using your host UID/GID.
 
 ### Prerequisites
 
-- **Container Engine**: [Podman](https://podman.io/) (preferred on Linux) or [Docker](https://www.docker.com/).
-- **Host Dependencies**: No local Rust installation is required to build or run VIMAI when using the container targets.
+- **Container Engine**: [Podman](https://podman.io/) or [Docker](https://www.docker.com/).
+- No local Rust installation is required when building/running through `Makefile` targets.
 
-### Host UID/GID Mapping
+### Host UID/GID Mapping for Compose
 
-- Makefile runtime targets (`dev`, `shell`, `run`, `test`, `check`) execute containers as your host UID/GID so bind-mounted workspace files remain writable and ownership-safe.
-- Docker Compose files use `user: ${VIMAI_UID:-1000}:${VIMAI_GID:-1000}`. If your host UID/GID is not `1000:1000`, export both variables before launching Compose:
+Docker Compose files use `user: "${VIMAI_UID:-1000}:${VIMAI_GID:-1000}"`. If your host UID/GID is not `1000:1000`, export both variables before running Compose:
 
 ```bash
 export VIMAI_UID="$(id -u)"
@@ -127,59 +120,57 @@ docker compose -f docker-compose.dev.yml up
 
 | Target | Description |
 |---|---|
-| `make dev` | **Live-Reload Development Mode**. Builds the dev image and runs VIMAI inside the container with `cargo-watch` watching `src/`, `vimai.toml`, and `Cargo.toml`. Automatically rebuilds on file changes. |
-| `make dev-build` | Builds the intermediate dev container image (`vimai-dev-env`) targeting the `--target dev` stage in `Dockerfile`. |
-| `make shell` | Spawns an interactive `bash` shell inside the development container with all tools and cached cargo volumes mounted. |
-| `make build` | Builds the slim production container image (`vimai:prod`) containing the optimized release binary and system configurations. |
-| `make run` / `make prod` | Cleans leftover prod containers, builds the release image, and executes `vimai` in an interactive full-color TUI container. |
-| `make test` | Executes the complete test suite (`cargo test`) inside the container with `--pids-limit=4096`. |
-| `make check` | Runs a fast compilation check (`cargo check`) inside the container using cached cargo registry and target volumes. |
-| `make clean-dev` | Removes any lingering `vimai-dev` container and prunes dangling container images. |
-| `make clean-prod`| Removes any running or stopped `vimai-prod` container. |
-| `make clean` | Executes both `clean-dev` and `clean-prod`. |
+| `make build` | Builds the slim production image (`vimai:prod`, `--target prod`). |
+| `make dev` / `make prod` | Runs `clean-prod` and `build`, then launches `vimai:prod` (`vimai-prod`) interactively with host networking, UID/GID mapping, optional `OPENAI_*` env vars, and workspace/home bind-mounts. |
+| `make dev-build` | Builds the dev image (`vimai-dev-env`, `--target dev`), which includes `cargo-watch`. |
+| `make shell` | Opens an interactive `bash` shell inside `vimai-dev-env` with cached Cargo registry and target volumes (where you can run `cargo watch` manually if desired). |
+| `make test` | Runs `cargo test` inside `vimai-dev-env` with `--pids-limit=4096`. |
+| `make check` | Runs `cargo check` inside `vimai-dev-env` using cached Cargo volumes. |
+| `make clean-prod` | Removes any existing `vimai-prod` container. |
+| `make clean` | Runs `clean-prod` and prunes dangling container images. |
+
+### Dockerfile Stages
+
+[Dockerfile](Dockerfile) has 4 stages:
+1. `base` (`rust:slim`): System build/runtime deps (`git`, `vim`, `procps`, `curl`, `less`, `sudo`, `python3`) and pre-cached Cargo dependencies.
+2. `dev`: Installs `cargo-watch` and defines a live-reload `CMD` watching `src`, `vimai.toml`, and `Cargo.toml`.
+3. `builder`: Copies `src/`, `tests/`, and `prompt.md` and builds the release binary.
+4. `prod` (`debian:trixie-slim`): Copies the release binary to `/usr/local/bin/vimai`, copies `vimai.toml` and `prompt.md` into `/usr/local/share/vimai/`, `/etc/vimai/`, and `/tmp/vimai-home/.vimai/`, and runs `vimai` as system user `vimai`.
 
 ### Docker Compose Environments
 
-Pre-configured Docker Compose files are available for various deployment targets:
-- `docker-compose.yml`: General container deployment.
-- `docker-compose.dev.yml`: Development environment with `vimai:dev` and workspace bind-mounts.
-- `docker-compose.uat.yml`: User Acceptance Testing (UAT) environment (`vimai-uat`).
-- `docker-compose.prod.yml`: Production environment (`vimai-prod`).
+- `docker-compose.yml`: Image `vimai:dev`, container `vimai-dev`, `HOME=/tmp/vimai-home`, host networking, `userns_mode: keep-id`.
+- `docker-compose.dev.yml`: Same as above plus `VIMAI_WORKSPACE_NAME`.
+- `docker-compose.uat.yml`: Image `vimai:uat`, container `vimai-uat`, plus `VIMAI_WORKSPACE_NAME`.
+- `docker-compose.prod.yml`: Image `vimai:prod`, container `vimai-prod`, plus `VIMAI_WORKSPACE_NAME`.
 
 ---
 
 ## Quick Start
 
-### Running via Makefile (Recommended)
+### Via Makefile (Recommended)
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/your-username/VIMAI.git
-   cd VIMAI
-   ```
+```bash
+git clone https://github.com/your-username/VIMAI.git
+cd VIMAI
 
-2. **Launch development mode with live reloading**:
-   ```bash
-   make dev
-   ```
+# Build and run the container image
+make dev
 
-3. **Or build and run production mode**:
-   ```bash
-   make run
-   ```
+# Or drop into the dev shell (includes cargo-watch)
+make shell
+```
 
-### Running Natively with Cargo
-
-If you have Rust and Cargo installed locally:
+### Natively with Cargo
 
 ```bash
 # Fast compilation check
 cargo check
 
-# Run tests
+# Run test suite
 cargo test
 
-# Build and run directly
+# Build and launch
 cargo run --release
 ```
 
@@ -187,169 +178,179 @@ cargo run --release
 
 ## Sidebar Plugins
 
-VIMAI features six built-in sidebar plugins accessible from the top ICONS bar or via keyboard shortcuts:
+`SidebarHost` ([src/plugins/host.rs](src/plugins/host.rs)) registers **7 built-in sidebar plugins** in the following order. In the shipped [vimai.toml](vimai.toml), `pane1_left` and `sidebar_default` are set to `"aicoder"`.
 
-### 1. File Explorer (`📁`) — `Ctrl+Shift+E` / `Alt+Shift+E`
-- **Hierarchical Tree View**: Expand/collapse folders with `Space`, `Enter`, or `h`/`l`.
-- **Git Status Coloring**:
-  - `Green`: New untracked or staged files (`?`, `A`, `U`).
-  - `Red`: Modified files (`M`, `*`).
-  - `Strikethrough Red`: Deleted files (`D`).
-- **Deleted File Previews**: Select a deleted file to preview its original git content in the editor without resurrecting it on disk or dirtying git status.
-- **Incremental Creation**:
-  - Press `n` to automatically create incremental files (`test-1.txt`, `test-2.txt`, etc.).
-  - Press `d` to automatically create incremental directories (`test-1`, `test-2`, etc.).
-- **Item Renaming & Deletion**: Press `F2` to rename any file or directory. Press `Delete` to remove files to deleted history with full restore capability.
+### 1. File Explorer (`explorer`) — `Ctrl+Shift+E` / `Alt+Shift+E`
+- Multi-root hierarchical tree backed by Linux `inotify` tracking and Git status coloring.
+- Supports deleted-file preview without restoring files or dirtying Git status.
+- Multi-file selection (`Space` on files, `Shift+Up`/`Shift+Down`) and side-by-side comparison with `vimdiff` (`c`).
+- Auto-incrementing file creation (`n`, also opens the file) and directory creation (`d`), rename (`F2`), and delete with restore history (`Delete`).
 
-### 2. Search (`🔍`) — `Ctrl+Shift+F` / `Alt+F`
-- **Workspace-Wide Grep**: Searches all workspace roots using regular expressions.
-- **Flags**: Toggles Case-Insensitive (`Alt+C` / `Alt+I` or click) and Whole Word (`Alt+W` or click) matching.
-- **Interactive Results**: Navigate results with `Up`/`Down`; press `Enter` to open the file directly at the matched line number in the editor.
-- **Find & Replace**: Dedicated query and replacement fields with global replace capabilities.
+### 2. Search (`search`) — `Ctrl+Shift+F` / `Alt+F` / `Alt+Shift+F`
+- Workspace-wide literal search and replace across all roots (uses `regex::escape`, walking up to depth 10 and skipping `.git`, `node_modules`, `target`, `dist`; capped at 300 results).
+- Case-insensitive (default on; toggle with `Alt+c` / `Alt+i` or click) and whole-word (toggle with `Alt+w` or click) flags.
+- `Ctrl+u` clears the active query or replacement field; `Enter` runs search, executes replace across workspace files (`regex::NoExpand`), or opens the selected match at its exact line.
 
-### 3. File Search (`📄`) — `Ctrl+E` / `Alt+E`
-- **Rapid File Finder**: Recursively scans workspace directories (skipping `.git`, `node_modules`, `target`, `dist`).
-- **Fuzzy Filtering**: Instant filtering as you type; press `Enter` to open the selected file in the editor pane.
+### 3. File Search (`file_search`) — `Ctrl+E` / `Alt+E`
+- Walks workspace roots up to depth 10 (skipping `.git`, `node_modules`, `target`, `dist`; includes dotfiles) and performs case-insensitive substring matching, returning up to 100 matching files.
+- Press `Enter` to open the selected file in the editor pane.
 
-### 4. Git (`🌿`)
-- **Branch Tracking**: Displays current checked-out branch.
-- **Staging Actions**: Quick one-click / hotkey actions:
-  - `[Stage All]`: Runs `git add --all`.
-  - `[Unstage All]`: Runs `git reset HEAD`.
-  - `[Commit Changes]`: Prompts for commit message directly in the TUI and commits.
-- **Diff Inspection**: Select any changed file to view status and open it in the editor.
+### 4. Git (`git`)
+- Multi-repo workspace aware: switches active repository across multiple workspace roots.
+- Displays current branch and staged/unstaged entries; auto-refreshes via `.git/index` and `.git/HEAD` mtime/content polling.
+- Actions:
+  1. **Stage All** (`git add -A`)
+  2. **Unstage All** (`git reset`)
+  3. **Commit**: When staged changes exist and an OpenAI-compatible endpoint is configured (via `[explorer.ai_commit]` plus `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` in `.env`, `env.dev`, `.vimai/.env`, or environment), calls `${OPENAI_BASE_URL}/chat/completions` via `curl` to generate a commit message and commit; otherwise falls back to interactive manual commit message input.
+  4. **Checkout Existing Branch** (filterable branch picker)
+  5. **Create & Checkout New Branch**
+  6. **Push** (retries with `git push --set-upstream origin <branch>` when no upstream exists)
+- Selecting a changed file opens it in the editor pane.
 
-### 5. AI Coder (`🤖`) — `Ctrl+Shift+A` / `Alt+A`
-An intelligent AI coding assistant powered by an OpenAI-compatible client (`DummyOpenAiClient`) with Copilot-aligned prompts and multi-turn session history:
-- **`[1] Summarize`**: Generates a high-level overview, architectural components, and control flow breakdown using the default Copilot `/summarize` prompt.
-- **`[2] Explain`**: Step-by-step logic walkthrough, key functions, and edge cases using the default Copilot `/explain` prompt.
-- **`[3] Add Missing Unit Tests`**: Generates idiomatic Rust unit test suites (`#[cfg(test)]`, `#[test]`) covering happy paths, edge cases, and boundary conditions using the default Copilot `/tests` prompt.
-- **`[4] Ask`**: Copilot-style question asking with custom prompt input box (`Enter` to submit, `Esc` to cancel).
-- **`[5] Add Feature`**: Multi-session feature generation pipeline with session history preservation (multi-turn context sent with requests in the same session), WhatsApp-style chat bubbles, Island/Flow Canvas inspection, and audit checkpoints.
-- **Hotkeys**: Press `1` for Summarize, `2` for Explain, `3` for Add Missing Unit Tests, `4` for Ask, and `5` for Add Feature. In text input modes: `Enter` (Send), `Esc` (Cancel / Exit edit mode).
+### 5. AI Coder (`aicoder`) — `Ctrl+Shift+A` / `Alt+A` / `Alt+Shift+A` *(Default Sidebar)*
+Provides prompt-driven coding sections and manages saved **Flow Canvas** workflows ([src/plugins/aicoder/](src/plugins/aicoder/)):
+- Menu items and quick keys:
+  - **`1` — Flows Header (`AddFlow`)**: Expand/collapse saved flows (`Space`), create new flow (`N`), switch/cycle flows (`F`), rename (`F2`/`F3`/`R`), open/edit on the Flow Canvas, and run the graph (`r`).
+  - **`2` — Summarize**: Generates a summary using the `Summarize` prompt from `prompt.md`.
+  - **`3` — Explain**: Generates a step-by-step explanation using the `Explain` prompt from `prompt.md`.
+  - **`4` — Add Missing Unit Tests**: Generates unit test suggestions using the `Unit Tests` prompt from `prompt.md`.
+  - **`5` — Ask Copilot**: Opens multi-turn prompt input (`Enter` to submit, `Esc` to cancel; `i`/`a` starts editing when Ask is active).
+- Session controls: `c` or `Ctrl+l` clears multi-turn session history.
+- Prompt templates are loaded from [prompt.md](prompt.md) via `PromptBook` (falling back to a compile-time embedded copy).
+- The repository also contains `AddFeatureWorkflow` (`src/plugins/aicoder/add_feature/`), a 3-session / 4-stage pipeline matching the stages in `prompt.md`.
 
-### 6. Layout (`🪟`)
-- **Interactive Pane Presets**:
-  1. `Split Pane Vertically` (`Alt+v`)
-  2. `Split Pane Horizontally` (`Alt+h`)
-  3. `Close Pane` (`Ctrl+w` / `Alt+w`)
-  4. `New Tab` (`Alt+t`)
-  5. `Increase Pane Width` (`Alt+Right`)
-  6. `Decrease Pane Width` (`Alt+Left`)
-  7. `Increase Pane Height` (`Alt+Up`)
-  8. `Decrease Pane Height` (`Alt+Down`)
-  9. `Reset Layout` (`Alt+r`)
-- Press keys `1`–`9` while in the Layout view to execute any action instantly.
+> **Note on AI Backend:** Unlike the Git plugin's optional live `curl` commit-message call, `AiCoderPlugin` currently uses `DummyOpenAiClient` ([src/plugins/aicoder/openai/mod.rs](src/plugins/aicoder/openai/mod.rs)) — `Cargo.toml` includes no HTTP client crate, so it builds OpenAI-shaped `ChatCompletionRequest` payloads and returns local mocked responses.
 
-### 7. Command Palette (`⚙️`) — `Ctrl+Shift+P` / `Alt+P`
-Central command runner providing quick access to:
-- Open External File / Folder
-- Add / Remove Folder from Workspace
-- Open Workspace Picker
-- Open Folder in New GUI Window
-- Rename File / Folder
-- Create New File / Folder
-- Delete Selected / Restore Deleted
-- Save Workspace State with custom name
+### 6. Layout (`layout`)
+Press `1`–`9` (or click / `Enter`) to run layout actions:
+1. `Split Pane Vertically` (`Alt+v`)
+2. `Split Pane Horizontally` (`Alt+h`)
+3. `Close Pane` (`Alt+w` / `Ctrl+w`)
+4. `New Tab` (`Alt+t`)
+5. `Increase Pane Width` (`Alt+Right`)
+6. `Decrease Pane Width` (`Alt+Left`)
+7. `Increase Pane Height` (`Alt+Up`)
+8. `Decrease Pane Height` (`Alt+Down`)
+9. `Reset Layout` (`Alt+r`)
+
+### 7. Command Palette (`command_palette`) — `Alt+P` / `Ctrl+Shift+P`
+Central launcher exposing 18 commands:
+- Open File, Open Dir, Add Folder to Workspace, Remove Folder from Workspace, Open Workspace, Open New Window
+- Rename File, Rename Folder, New File, New Folder, Delete, Restore Deleted
+- Save Workspace (prompts for workspace name)
+- Accessibility Help & WCAG Guide (`F1`), Toggle Accessibility Mode, Toggle High Contrast (WCAG AAA), Toggle Screen Reader Mode
+- Open Flow (Parallel & Sequential DAG)
+
+---
+
+## Flow Canvas (DAG Workflow Editor)
+
+The Flow Canvas ([src/flow_canvas/](src/flow_canvas/), [src/app/flow_mode.rs](src/app/flow_mode.rs)) turns the primary pane into an interactive node-and-edge workflow editor for custom flows (`flows/flow_<timestamp>.json`) and the default DAG view.
+
+### Card Types & Execution
+- **Card kinds (`CardKind`)**: `Task`, `Condition` (`[IF]`), and collapsible `Loop` (`[LOOP]`) containers holding nested inner cards.
+- **Payload kinds (`CardPayloadKind`)**: `Prompt` (executed via `DummyOpenAiClient`) or `Program` (executed via `src/plugins/aicoder/custom_flow/runner.rs`).
+- **Execution kinds (`ExecutionKind`)**: `Sequential` and `Parallel`.
+- **Program runner**: Executes general commands via `sh -c`. For bare file paths or `Run <file...>`, launches `.py` (`python3`/`python`), `.js`/`.mjs`/`.cjs` (`node`/`bun`/`deno`), `.ts`/`.tsx`/`.jsx` (`bun`/`npx tsx`/`deno run`/`ts-node`), and `.sh`/`.bash` (`bash`/`sh`). Condition cards treat output containing `false`/`failed`/`error`, `"0"`, or `"no"` as falsy, and `true`/`pass`/`success`/`yes`/`"1"` (or non-empty output) as truthy.
+- **Persistence**: Custom flows autosave as pretty-printed JSON under `flows/` in the workspace root (`SavedFlowData`: `name`, `created_at_utc`, `updated_at_utc`, `cards`, `edges`). Empty flows are removed automatically.
+
+### Flow Canvas Controls
+
+| Key / Input | Action |
+|---|---|
+| Arrow keys / `Tab` / `Shift+Tab` | Move card selection spatially or cycle cards |
+| `Space` | Grab selected card (arrow keys move; `Shift+Arrow` moves by 3; `Space`/`Enter` drops) |
+| `Enter` | Drop grabbed card, or run selected card |
+| `r` | Run the entire flow pipeline |
+| `n` | Add a new card (or inner card when inside a Loop) |
+| `m` | Add an inner card to the selected Loop |
+| `N` / `F` | Create a new flow / cycle saved flows |
+| `D` / `Shift+D` | Delete current flow |
+| `l` / `c` | Start linking popup or auto-link from selected card |
+| `u` / `d` | Unlink right-side connections from selected card |
+| `e` / `E` | Edit card prompt/file (`Tab` cycles attached files/toggles; `Enter` saves) |
+| `F2` | Rename selected card |
+| `F3` / `Shift+F2` | Rename current flow |
+| `k` | Cycle card kind (`Task` → `If` → `Loop`) |
+| `f` | Set selected card to `Loop` (or add a new Loop card) |
+| `i` / `o` | Set selected card to `If` / `Condition` (or add one) |
+| `t` | Toggle card payload (`Prompt` ↔ `Program`) |
+| `C` | Toggle card cron schedule |
+| `a` | Auto-rearrange cards in topological layers |
+| `x` / `Delete` | Delete selected card |
+| `Alt+z` | Collapse/expand selected Loop (or toggle terminal pane in Flow mode) |
+| `+`/`=`/`]`, `-`/`_`/`[`, `0` | Zoom in, zoom out, reset zoom |
+| `Esc` | Cancel drag/edit/rename/link or deselect card |
+
+Mouse interactions: click cards to select, click selected card header to rename, double-click card to edit, click Loop toggle to collapse/expand, drag cards/scrollbars, drag from output port to target card to link, click toolbar/card-bar buttons, or click blank canvas to deselect.
+
+---
+
+## Accessibility (WCAG 2.1/2.2)
+
+Implemented in [src/app/accessibility.rs](src/app/accessibility.rs), [src/app/popups/accessibility.rs](src/app/popups/accessibility.rs), and [src/ui/contrast.rs](src/ui/contrast.rs):
+
+- **High-Contrast Mode** (`Alt+F2` / `--high-contrast`): Pure white on black with bright yellow focus indicators (`>= 7:1` WCAG AAA contrast) across panels, modals, and Flow Canvas.
+- **Screen-Reader Mode** (`Alt+F3` / `--screen-reader`): Plain headers and semantic roles (`[LANDMARK]`, `[DIALOG]`, `[BUTTON]`, `[CARD]`) without noisy box-drawing/dot-grid clutter.
+- **Accessibility Mode** (`Alt+F1` / `--accessible`): Enables semantic UI roles and visible WCAG 4.1.3 live status region (`[STATUS]` / `[ALERT]`).
+- **Reduced-Motion Mode** (`Alt+F4` / `--reduced-motion`): Pauses animated Flow Canvas pulses.
+- **Bypass Blocks (`F6`)**: Cycles major landmarks (`Sidebar` → `Primary Pane` → `Terminal`).
+- **Auditory / Terminal Notifications**: Terminal bell (`\x07`) and OSC 9 / OSC 777 notifications when enabled in `[accessibility]`.
+- **In-App Guide (`F1` / `Alt+?`)**: Opens the scrollable Accessibility & WCAG Help Guide modal.
 
 ---
 
 ## Core Subsystems
 
-### Linux Inotify File Watcher & Silent Auto-Reload
+### Linux Inotify File Watcher & Silent Auto-Reload ([src/watcher.rs](src/watcher.rs))
+- Uses Linux `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` on the active file and its parent directory plus mtime/size tracking.
+- Silently issues `:checktime` when an unmodified file changes on disk, while deferring reload if the Vim buffer has unsaved edits.
 
-VIMAI includes an event-driven `FileWatcher` (`src/watcher.rs`) utilizing Linux `libc::inotify_init1`. 
-- Watches both the open file descriptor and its parent directory for `IN_MODIFY`, `IN_CLOSE_WRITE`, `IN_MOVED_TO`, and `IN_ATTRIB`.
-- **Protected Buffer Preservation**: If an external process or git checkout changes the active file on disk, VIMAI checks whether the user has unsaved edits in Vim (`[+]` or `[Modified]`).
-  - If the buffer is **unmodified**, VIMAI silently executes `:checktime` to refresh the buffer instantly without interrupting the user.
-  - If the buffer has **unsaved changes**, external reload is deferred to prevent data loss.
+### Automatic Swap File Cleanup ([src/swap_file.rs](src/swap_file.rs))
+- Detects `.swp`, `.swo`, `.swn`, `.sw*`, and `.viminfo.tmp`/`.viminf*.tmp` files and cleans stale temp/swap files when switching files, skipping swap files belonging to a modified active file.
 
-### Automatic Swap File Cleanup
+### Cursor Styling & Mode Detection ([src/app/editor/probe.rs](src/app/editor/probe.rs))
+- Inspects the bottom 2 rows of the embedded editor's `vt100` screen for `-- INSERT`.
+- Switches the terminal cursor to `BlinkingBar` in Insert mode and `SteadyBlock` in Normal mode (or other focused panes).
 
-VIMAI eliminates Vim's disruptive `ATTENTION: Found a swap file` prompt via `src/swap_file.rs`:
-- Automatically searches workspace directories and standard swap paths (`~/.local/state/nvim/swap`, `~/.vim/swap`, etc.).
-- When opening or switching files:
-  - If the prior file had **no unsaved changes**, its leftover `.swp` files and temporary `.viminfo.tmp` files are automatically removed.
-  - If the file **is currently dirty**, swap files are protected.
-
-### Intelligent Cursor Styling & Mode Detection
-
-- **Mode Inspection**: Inspects the VT100 terminal screen buffer of the embedded Vim process to detect whether Vim is in Normal Mode or Insert Mode (`-- INSERT`).
-- **Cursor Synchronization**:
-  - **Normal Mode**: Steady Block cursor (`SteadyBlock`).
-  - **Insert Mode**: Blinking Bar cursor (`BlinkingBar`).
-
-### Workspace State Persistence
-
-- Workspace state is saved to `.vimai-state.json` via `Alt+s` or through the Command Palette.
-- Remembers:
-  - Binary layout tree structure and split ratios.
-  - Open panes and terminal commands.
-  - Active sidebar view.
-  - Multi-root workspace directories.
-  - Custom workspace names and sidebar width percentages.
+### Workspace State Persistence ([src/state.rs](src/state.rs))
+- Saves and loads `.vimai-state.json` (triggered via `Alt+s` or Command Palette; auto-load controlled by `[state].load_state_file`, default `false`).
+- Persisted fields: `layout`, `panes`, `focused`, `active_view`, `workspace_roots`, `workspace_name`, and `sidebar_width_percent`.
 
 ---
 
 ## Configuration (`vimai.toml`)
 
-VIMAI is fully configurable via `vimai.toml`.
-
-### Configuration Precedence
-
-Settings are merged with the following discovery hierarchy:
-1. `/etc/vimai/vimai.toml` (System-wide default)
-2. `/usr/local/share/vimai/vimai.toml` (Packaged fallback)
-3. `~/.vimai/vimai.toml` (User global configuration)
-4. `./vimai.toml` (Project / workspace configuration)
+### Load Precedence ([src/config/loader.rs](src/config/loader.rs))
+Configs are loaded and **replaced** (not deep-merged) in order:
+1. `/etc/vimai/vimai.toml`, else `/usr/local/share/vimai/vimai.toml`
+2. `~/.vimai/vimai.toml` (if it exists)
+3. Workspace `vimai.toml` (if it exists)
 
 ### Environment Variable Interpolation
-
-`vimai.toml` supports dynamic variable resolution from `.env`, `env.dev`, or process environment variables:
+`ConfigManager::load_env_bindings` reads `env.dev`, `.env`, and `.vimai/.env` in the workspace directory (with process environment variables as fallback) and expands:
 - `${env:VAR_NAME:-fallback_value}`
 - `{{VAR_NAME}}`
-- `${base_shortcut}` (dynamically expands to `alt` or your chosen base key)
+- `${VAR_NAME}`
+- `$VAR_NAME`
+- `${base_shortcut}` (expands in shortcut lists)
 
-### Example Configuration
+### Shipped Defaults Summary ([vimai.toml](vimai.toml))
 
 ```toml
 [commands]
-pane1_left = "explorer"
+pane1_left = "aicoder"
 pane2_right_top = "${managed_vim_command}"
-pane3_right_bottom = "bash"
-sidebar_default = "explorer"
+pane3_right_bottom = ""
+sidebar_default = "aicoder"
 
 [shortcuts]
 base_shortcut = "alt"
-split_vertical = ["${base_shortcut}+v"]
-split_horizontal = ["${base_shortcut}+h"]
-new_tab = ["${base_shortcut}+t"]
-next_tab = ["${base_shortcut}+]"]
-previous_tab = ["${base_shortcut}+["]
-focus_next = ["tab"]
-focus_previous = ["shift+tab"]
-close_pane = ["ctrl+w", "${base_shortcut}+w"]
-reset_layout = ["${base_shortcut}+r"]
-resize_width_increase = ["${base_shortcut}+right"]
-resize_width_decrease = ["${base_shortcut}+left"]
-resize_height_increase = ["${base_shortcut}+up"]
-resize_height_decrease = ["${base_shortcut}+down"]
-quit = ["${base_shortcut}+q"]
-help = ["${base_shortcut}+m"]
-save_workspace = ["${base_shortcut}+s"]
-command_palette = ["${base_shortcut}+p", "ctrl+shift+p"]
-file_search_popup = ["ctrl+e", "${base_shortcut}+e"]
-search = ["ctrl+shift+f", "${base_shortcut}+f"]
-explorer = ["ctrl+shift+e", "${base_shortcut}+shift+e"]
-open_file = ["ctrl+o"]
-open_folder = ["ctrl+k ctrl+o"]
-new_file = ["ctrl+n"]
-save_file = ["ctrl+s"]
-rename = ["f2"]
+# Includes pane/tab, navigation, view, editor, accessibility, and toggle_pane_expand bindings
 
 [explorer]
 show_second_explorer_toggle = true
-swap_file_action = "delete" # Options: "delete", "edit_anyway", "recover", "read_only"
+swap_file_action = "delete" # "delete" | "edit_anyway" | "recover" | "read_only"
 
 [explorer.ai_commit]
 model = "${env:OPENAI_MODEL:-gpt-4o}"
@@ -358,13 +359,24 @@ timeout_secs = 300
 
 [state]
 load_state_file = false
+
+[accessibility]
+enabled = false
+high_contrast = false
+screen_reader_mode = false
+reduced_motion = false
+show_roles = true
+audio_alerts = true
+status_announcements = true
 ```
+
+[vimai.toml](vimai.toml) also defines `[explorer.commands]`, `[explorer.shortcuts]`, `[search.flags]`, `[search.commands]`, `[git.commands]`, `[file_search.commands]`, `[neovim]` / `[vim]` language presets (`javascript`, `typescript`), `[git]`, and `[workspace]`.
 
 ---
 
 ## Keyboard Shortcuts & Navigation
 
-The default modifier key is `Alt` (configurable via `base_shortcut`).
+Default `base_shortcut` is `alt`.
 
 ### Global Hotkeys
 
@@ -372,58 +384,59 @@ The default modifier key is `Alt` (configurable via `base_shortcut`).
 |---|---|
 | `Alt+p` / `Ctrl+Shift+P` | Open Command Palette |
 | `Alt+e` / `Ctrl+E` | Open File Search |
-| `Alt+f` / `Ctrl+Shift+F` | Open Workspace Search |
+| `Alt+f` / `Alt+Shift+F` / `Ctrl+Shift+F` | Open Workspace Search |
 | `Alt+Shift+E` / `Ctrl+Shift+E` | Open File Explorer |
-| `Alt+a` / `Ctrl+Shift+a` | Open AI Coder (`🤖`) |
-| `Ctrl+O` | Open File Popup (open file in editor) |
-| `Ctrl+K Ctrl+O` | Open Folder Popup (launch workspace in new window) |
-| `Ctrl+N` | Open New Tab in Editor |
-| `Ctrl+S` | Save Active File in Editor (`:w`) |
-| `F2` | Rename Selected File or Directory |
-| `Alt+M` | Toggle Interactive Shortcuts Help Overlay |
-| `Alt+S` | Save Workspace State (`.vimai-state.json`) |
-| `Alt+Q` | Quit VIMAI |
+| `Alt+a` / `Alt+Shift+A` / `Ctrl+Shift+A` | Open AI Coder |
+| `Ctrl+O` | Open File popup |
+| `Ctrl+K Ctrl+O` | Open Folder popup (two-key chord) |
+| `Ctrl+N` | Open new tab in editor |
+| `Ctrl+S` | Save active file in editor (`:w`) |
+| `F2` | Rename selected file/dir (or card/flow when Flow Canvas or AI Coder is active) |
+| `Alt+m` | Toggle Shortcuts Help overlay |
+| `Alt+s` | Save workspace state (`.vimai-state.json`) |
+| `Alt+q` | Quit VIMAI |
+| `F1` / `Alt+?` | Toggle Accessibility & WCAG Help guide |
+| `Alt+F1` | Toggle Accessibility Mode |
+| `Alt+F2` | Toggle High-Contrast Mode (WCAG AAA) |
+| `Alt+F3` | Toggle Screen-Reader Mode |
+| `Alt+F4` | Toggle Reduced-Motion Mode |
+| `F6` | Skip to main content / cycle landmarks |
 
 ### Pane & Window Management
 
 | Shortcut | Action |
 |---|---|
-| `Tab` | Cycle focus to next pane (`sidebarNav` → `sidebar` → `editor` / flow → `terminal`) |
-| `Shift+Tab` | Cycle focus to previous pane |
-| `Alt+v` | Split active pane vertically |
-| `Alt+h` | Split active pane horizontally |
+| `Tab` / `Shift+Tab` | Cycle focus next / previous panel (except `Tab` while inline-editing a Flow card) |
+| `Alt+v` / `Alt+h` | Split active pane vertically / horizontally |
 | `Alt+t` | Add new tab to active pane group |
-| `Alt+]` | Next tab in focused group |
-| `Alt+[` | Previous tab in focused group |
+| `Alt+]` / `Alt+[` | Next / previous tab in focused group |
 | `Ctrl+w` / `Alt+w` | Close focused pane or tab |
-| `Alt+r` | Reset layout to default 2-pane configuration |
-| `Alt+Left` / `Alt+Right` | Adjust pane / sidebar width |
-| `Alt+Up` / `Alt+Down` | Adjust pane height ratio |
-| `Alt+1` .. `Alt+9` | Fast-trigger palette actions |
+| `Alt+z` | Toggle expand/collapse (sidebar, maximize pane, Flow terminal, or selected Loop) |
+| `Alt+r` | Reset layout |
+| `Alt+Left` / `Alt+Right` | Decrease / increase pane or sidebar width |
+| `Alt+Up` / `Alt+Down` | Decrease / increase pane height |
+| `Alt+1` .. `Alt+9` | Execute Command Palette items 1–9 |
 
 ### Explorer Keybindings
 
-When focused inside the Explorer (`sidebar`):
-
 | Key | Action |
 |---|---|
-| `Down` | Move cursor down |
-| `Up` | Move cursor up |
-| `Enter` / `Space` | Toggle directory expansion / Open file |
-| `Left` | Collapse directory or jump to parent |
-| `Right` | Expand directory |
-| `n` | Create auto-incrementing file (`test-1.txt`, etc.) |
-| `d` | Create auto-incrementing directory (`test-1`, etc.) |
-| `Delete` | Delete selected file/folder (moves to restore history) |
-| `F2` | Rename selected item |
+| `Up` / `Down` / `Home` / `End` / `PageUp` / `PageDown` | Navigate tree and preview selected file |
+| `Enter` | Open file or toggle directory |
+| `Space` | Expand/collapse directory, or toggle multi-file selection on a file |
+| `Shift+Up` / `Shift+Down` | Multi-select files |
+| `c` | Compare selected files using `vimdiff` |
+| `Esc` | Clear multi-file selection |
+| `n` / `d` | Create auto-incrementing file (and open it) / directory |
+| `Delete` | Delete selected file/folder (stored in restore history) |
+| `F2` | Rename selected file/folder |
 
 ### Mouse Support
 
-- **Click Tab Header**: Selects and activates the clicked pane tab.
-- **Click `[+]` Tab Button**: Spawns a new shell tab inside that pane group.
-- **Click ICONS Slot**: Switches sidebar plugin immediately.
-- **Click NAV Entry**: Selects file/folder and opens it in editor.
-- **Mouse Scroll**: Scrolls sidebar file lists smoothly.
+- Click plugin icons in the ICONS bar to switch sidebar views.
+- Click tab headers to switch tabs, or click `[+]` to open a new tab.
+- Click and scroll inside sidebar panels (including scrollbar drag).
+- Full mouse support on the Flow Canvas (select, double-click edit, header rename, drag cards/wires/scrollbars, collapse loops, toolbar clicks).
 
 ---
 
@@ -431,70 +444,67 @@ When focused inside the Explorer (`sidebar`):
 
 ```
 VIMAI/
-├── Cargo.toml                  # Crate metadata and dependencies
-├── Dockerfile                  # Multi-stage build (base, dev, builder, prod)
-├── Makefile                    # Container-aware build and run automation
-├── docker-compose.yml          # Container compose configurations
-├── vimai.toml                  # Default workspace and shortcut configuration
+├── Cargo.toml                  # Crate metadata, deps, and integration test targets
+├── Dockerfile                  # 4-stage build (base, dev, builder, prod)
+├── Makefile                    # Podman/Docker-aware build, run, shell, test, check
+├── docker-compose*.yml         # Default, dev, uat, and prod compose configs
+├── vimai.toml                  # Default workspace, shortcut, editor, and a11y config
+├── prompt.md                   # AI Coder prompt templates loaded by PromptBook
 │
 ├── src/
-│   ├── main.rs                 # Entry point, PID singleton check, event loop
-│   ├── lib.rs                  # Module exports and public API
+│   ├── main.rs                 # CLI flags, PID guard, git defaults, TUI event loop
+│   ├── lib.rs                  # Public module exports
+│   ├── input.rs                # Key combo/chord parser & PTY byte translation
+│   ├── pid.rs                  # Single-instance PID file management
+│   ├── session.rs              # PTY process wrapper and vt100 screen buffer
+│   ├── state.rs                # .vimai-state.json persistence
+│   ├── swap_file.rs            # Vim swap & temp file detection/cleanup
+│   ├── watcher.rs              # Linux inotify file watcher
 │   │
-│   ├── app/                    # Application lifecycle and state orchestration
-│   │   ├── mod.rs              # VimaiApp initialization
-│   │   ├── types.rs            # Application state definitions
-│   │   ├── commands.rs         # SidebarCommand dispatcher
-│   │   ├── editor.rs           # Editor lifecycle, child inspection, checktime
-│   │   ├── panes.rs            # Tab grouping, pane splitting, layout reset
-│   │   ├── labels.rs           # Tab bar rendering, icons, status line builders
-│   │   ├── render.rs           # Ratatui frame drawing and layout splits
-│   │   ├── key_events/         # Global shortcuts and navigation handlers
-│   │   └── popups/             # Open Folder and Rename modal dialogs
+│   ├── app/                    # Application state, event routing, rendering
+│   │   ├── mod.rs, types.rs, commands.rs, accessibility.rs, flow_mode.rs, mouse.rs
+│   │   ├── editor/             # diff, open, probe, state
+│   │   ├── key_events/         # focus, navigation, popups, shortcuts
+│   │   ├── labels/             # bars, nav, routing, status, toolbar
+│   │   ├── panes/              # clicks, layout_ops
+│   │   ├── popups/             # accessibility, file, folder, rename, suggestions
+│   │   └── render/             # help_modals, panes, popups
 │   │
-│   ├── config/                 # TOML loader, env resolution, shortcut expansion
-│   ├── layout/                 # Binary tree layout, rect calculations, tab groups
-│   ├── session.rs              # PTY process spawning and vt100 screen buffer
-│   ├── watcher.rs              # Linux inotify live file watcher
-│   ├── swap_file.rs            # Vim swap file discovery and auto-cleaner
-│   ├── state.rs                # Workspace JSON state persistence
-│   ├── input.rs                # Key combo parser and PTY byte translator
-│   ├── ui.rs                   # VT100-to-Ratatui color and style mapping
+│   ├── config/                 # loader, shortcuts, types
+│   ├── flow_canvas/            # card/, edge.rs, engine/, loop_container/, render/
+│   ├── layout/                 # Binary split tree, rects, tab groups, types
+│   ├── shared/                 # click, fs_walk, git_ops, prompt_cursor, text_input
+│   ├── ui/                     # contrast, icons, layout_helpers, terminal, text, theme
 │   │
-│   └── plugins/                # Modular sidebar plugins
-│       ├── mod.rs              # SidebarPlugin trait & SidebarHost
-│       ├── aicoder/            # AI Coder assistant with dummy OpenAI API & Copilot prompts
-│       ├── explorer/           # Inotify-backed live file tree & Git decorators
-│       ├── search/             # Regex grep search & replace
-│       ├── file_search/        # Fast recursive fuzzy file finder
-│       ├── git/                # Git branch status, stage/unstage, commit
-│       ├── layout/             # Visual layout actions
-│       └── command_palette/    # Centralized action command palette
+│   └── plugins/
+│       ├── mod.rs, host.rs, file_search.rs, layout.rs
+│       ├── aicoder/            # add_feature/, custom_flow/, openai/, prompts, render
+│       ├── command_palette/    # 18-item command runner
+│       ├── explorer/           # Inotify tree, git status colors, multi-select, diff
+│       ├── git/                # Multi-repo git ops + optional curl AI commit
+│       └── search/             # Literal search & replace across roots
 │
-└── tests/                      # Exhaustive test suite
-    ├── app.rs                  # Application integration tests
-    ├── app_key_events.rs       # Key event simulation tests
-    ├── app_render.rs           # Terminal frame rendering tests
-    ├── config.rs               # Configuration parser tests
-    ├── editor_reload.rs        # External file modification and reload tests
-    ├── features_verification.rs# Core features and multi-root workspace tests
-    ├── swap_file.rs            # Swap file discovery and deletion tests
-    ├── ui_verification/        # Clicks, navigation, and shortcut verifications
-    └── plugins/                # Unit & integration tests for all 7 plugins
+└── tests/
+    ├── accessibility/          # Live region, popups, modes, help, WCAG rendering
+    ├── app/, app_key_events/, app_render/
+    ├── flow_canvas/, flow_canvas_ui_navigation/, flow_canvas_ui_shortcuts/
+    ├── nav_*_ui_{navigation,shortcuts}.rs
+    ├── plugins/                # Tests for all 7 plugins and sidebar host
+    ├── ui/, ui_verification/
+    └── config.rs, editor_reload.rs, editor_vimdiff.rs, features_verification.rs,
+        input.rs, layout.rs, pid.rs, session.rs, state.rs, swap_file.rs
 ```
 
 ---
 
 ## Running Tests
 
-VIMAI includes comprehensive integration and regression test coverage across all subsystems.
-
-To execute tests inside the container:
+Run inside the dev container:
 ```bash
 make test
 ```
 
-To execute tests natively:
+Or run natively with Cargo:
 ```bash
 cargo test
 ```
@@ -503,4 +513,4 @@ cargo test
 
 ## License
 
-This project is licensed under the MIT License. See the repository for details.
+No `LICENSE` file is currently present in this repository. Add one before publishing if you intend to license this project (e.g., MIT).

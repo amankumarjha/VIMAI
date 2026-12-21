@@ -1,6 +1,8 @@
 # VIMAI AI Prompts Specification
 
-This document defines the prompt templates, role definitions, and multi-session workflow instructions used by the VIMAI AI Coder plugin.
+This document defines the prompt templates, role definitions, and multi-session workflow instructions loaded by `PromptBook` (`src/plugins/aicoder/prompts.rs`) for the VIMAI AI Coder plugin.
+
+> **Runtime Note:** `PromptBook::global()` loads `./prompt.md` if present and falls back to a compile-time copy embedded with `include_str!`. The parser reads `###` headings (matching `Stage 1`–`Stage 4`, `Add Feature`, `Unit Tests`, `Ask Copilot`, `Agent`, `Summarize`, and `Explain`) and their fenced `text` code blocks—preserve those headings when customizing prompts. In the current UI, `AiCoderPlugin` exposes **Add Flow** (which launches the interactive Flow Canvas and uses a fixed `"Autonomous agent flow execution"` system string in `AiCoderSection::AddFlow`), **Summarize**, **Explain**, **Add Missing Unit Tests**, and **Ask Copilot**; all AI Coder completions currently run through `DummyOpenAiClient` (local mocked responses), while the 3-session / 4-stage `Add Feature` pipeline lives in `src/plugins/aicoder/add_feature/`.
 
 ---
 
