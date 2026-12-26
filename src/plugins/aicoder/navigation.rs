@@ -43,7 +43,7 @@ impl AiCoderPlugin {
         let target_file = self.active_file.clone();
         let history = self.get_session_history();
 
-        match self.active_section {
+        let cmds = match self.active_section {
             AiCoderSection::Summarize => self.run_standard_section(
                 AiCoderSection::Summarize,
                 "Summarize code in",
@@ -98,7 +98,9 @@ impl AiCoderPlugin {
                 ]
             }
             AiCoderSection::AddFlow => self.trigger_custom_flow_execution(target_file.as_deref()),
-        }
+        };
+        self.trigger_post_prompt_hooks(self.active_section.title());
+        cmds
     }
 
     pub fn has_add_flow_item(&self) -> bool {

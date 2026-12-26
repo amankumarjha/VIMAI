@@ -127,6 +127,7 @@ fn load_parses_all_vimai_toml_sections_and_deep_merges() {
     assert_eq!(cfg.git.default_path.as_deref(), Some("."));
     assert_eq!(cfg.workspace.default_path, ".");
     assert_eq!(cfg.workspace.base_path, ".");
+    assert_eq!(cfg.hooks.post_prompt, vec!["builtin:flowgraph".to_string()]);
     // Unspecified default shortcuts remain intact after deep merge.
     assert!(!cfg.shortcuts.save_file.is_empty());
 }

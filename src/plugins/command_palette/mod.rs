@@ -49,6 +49,9 @@ impl CommandPalettePlugin {
             CommandPaletteItem { id: "openspec_validate", label: "OpenSpec: Validate", command: SidebarCommand::RunInTerminal("npx -y @fission-ai/openspec@latest validate --all".to_string()) },
             CommandPaletteItem { id: "playwright_mcp", label: "Playwright MCP: Start", command: SidebarCommand::RunInTerminal("npx -y @playwright/mcp@latest --headless".to_string()) },
             CommandPaletteItem { id: "ponytail_install", label: "Ponytail: Install", command: SidebarCommand::RunInTerminal("npx -y skills add DietrichGebert/ponytail --skill ponytail".to_string()) },
+            CommandPaletteItem { id: "flowgraph_open", label: "Flow Graph: Open Canvas", command: SidebarCommand::OpenFlowGraph },
+            CommandPaletteItem { id: "flowgraph_rebuild", label: "Flow Graph: Rebuild", command: SidebarCommand::RefreshFlowGraph },
+            CommandPaletteItem { id: "flowgraph_serve", label: "Flow Graph: Serve HTML", command: SidebarCommand::RunInTerminal("python3 -m http.server 8765 --directory flowgraph".to_string()) },
         ];
 
         Self {

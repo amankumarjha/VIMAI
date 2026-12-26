@@ -163,11 +163,11 @@ fn command_palette_render_lines_count() {
     let dir = tempdir().unwrap();
     let cfg = Config::default();
     let plugin = CommandPalettePlugin::new(dir.path(), &cfg);
-    // At width 80, all 23 items fit without wrapping
-    assert_eq!(plugin.render_lines(80).len(), 23);
+    // At width 80, all 26 items fit without wrapping
+    assert_eq!(plugin.render_lines(80).len(), 26);
     // At width 40, item 14 and item 18 wrap to 2 lines each
     let lines = plugin.render_lines(40);
-    assert_eq!(lines.len(), 25);
+    assert_eq!(lines.len(), 28);
     for line in &lines {
         assert!(line.chars().count() <= 40, "Line exceeds width 40: {:?}", line);
     }
@@ -199,7 +199,7 @@ fn command_palette_word_wraps_at_narrow_width() {
 
     // At width 40: items 0..12 do not wrap; item 13 wraps into rows 13 and 14; item 17 wraps into 18 and 19
     let lines40 = plugin.render_lines(40);
-    assert_eq!(lines40.len(), 25);
+    assert_eq!(lines40.len(), 28);
     assert_eq!(plugin.handle_click(13, &cfg), vec![SidebarCommand::ShowAccessibilityHelp]);
     assert_eq!(plugin.handle_click(14, &cfg), vec![SidebarCommand::ShowAccessibilityHelp]);
     assert_eq!(plugin.handle_click(15, &cfg), vec![SidebarCommand::ToggleAccessibility]);
@@ -262,9 +262,18 @@ fn command_palette_execute_accessibility_commands() {
         "OpenSpec: Validate",
         "Playwright MCP: Start",
         "Ponytail: Install",
+        "Flow Graph: Open Canvas",
+        "Flow Graph: Rebuild",
+        "Flow Graph: Serve HTML",
     ] {
         assert!(lines.iter().any(|l| l.contains(label)), "missing {}", label);
     }
+    assert_eq!(plugin.execute_by_index(23, &cfg), vec![SidebarCommand::OpenFlowGraph]);
+    assert_eq!(plugin.execute_by_index(24, &cfg), vec![SidebarCommand::RefreshFlowGraph]);
+    assert_eq!(
+        plugin.execute_by_index(25, &cfg),
+        vec![SidebarCommand::RunInTerminal("python3 -m http.server 8765 --directory flowgraph".to_string())]
+    );
     assert_eq!(
         plugin.execute_by_index(18, &cfg),
         vec![SidebarCommand::RunInTerminal("npx -y @fission-ai/openspec@latest init".to_string())]

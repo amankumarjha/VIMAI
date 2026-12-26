@@ -93,6 +93,7 @@ pub struct VimaiApp {
     pub flow_terminal_collapsed: bool,
     pub flow_canvas: crate::flow_canvas::AgentFlowCanvas,
     pub custom_flow_canvas: crate::flow_canvas::AgentFlowCanvas,
+    pub flow_graph_canvas: crate::flow_canvas::AgentFlowCanvas,
     pub announcement_log: RefCell<Vec<String>>,
     pub pending_terminal_alerts: RefCell<Vec<String>>,
 }
@@ -108,5 +109,6 @@ pub enum FlowCanvasMode {
     #[default]
     DefaultDag,
     Custom,
+    FlowGraph,
 }
 

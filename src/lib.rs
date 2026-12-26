@@ -1,6 +1,8 @@
 pub mod app;
+pub mod flowgraph;
 pub mod config;
 pub mod flow_canvas;
+pub mod hooks;
 pub mod input;
 pub mod layout;
 pub mod pid;

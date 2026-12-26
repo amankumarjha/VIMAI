@@ -122,6 +122,7 @@ impl VimaiApp {
             flow_terminal_collapsed: false,
             flow_canvas: crate::flow_canvas::AgentFlowCanvas::default(),
             custom_flow_canvas: crate::flow_canvas::AgentFlowCanvas::new_empty(),
+            flow_graph_canvas: crate::flow_canvas::AgentFlowCanvas::new_empty(),
             announcement_log: std::cell::RefCell::new(Vec::new()),
             pending_terminal_alerts: std::cell::RefCell::new(Vec::new()),
         };

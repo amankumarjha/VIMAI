@@ -254,6 +254,9 @@ impl VimaiApp {
                     self.focused = prev;
                 }
             }
+            SidebarCommand::OpenFlowGraph => self.open_flow_graph_canvas(),
+            SidebarCommand::RefreshFlowGraph => self.refresh_flow_graph_canvas(false),
+            SidebarCommand::ReloadFlowGraph => self.reload_flow_graph_canvas(),
             SidebarCommand::CloseFlowCanvas => self.close_flow_canvas(),
             SidebarCommand::RunFlowPipeline => {
                 let prev = self.focused.clone();

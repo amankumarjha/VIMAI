@@ -71,6 +71,9 @@ pub struct AiCoderPlugin {
     pub flow_rename_target: Option<String>,
     pub last_click_row: Option<usize>,
     pub last_click_time: Option<std::time::Instant>,
+    pub post_prompt_hooks: Vec<String>,
+    hook_tx: std::sync::mpsc::Sender<crate::hooks::HookOutcome>,
+    hook_rx: std::sync::mpsc::Receiver<crate::hooks::HookOutcome>,
     async_io: bool,
     in_flight_flow_run: bool,
     flow_job_tx: std::sync::mpsc::Sender<custom_flow::FlowExecutionOutcome>,
@@ -90,6 +93,7 @@ impl AiCoderPlugin {
             2
         };
         let (flow_job_tx, flow_job_rx) = std::sync::mpsc::channel();
+        let (hook_tx, hook_rx) = std::sync::mpsc::channel();
 
         Self {
             cwd: cwd.to_path_buf(),
@@ -113,11 +117,25 @@ impl AiCoderPlugin {
             flow_rename_target: None,
             last_click_row: None,
             last_click_time: None,
+            post_prompt_hooks: config.hooks.post_prompt.clone(),
+            hook_tx,
+            hook_rx,
             async_io: false,
             in_flight_flow_run: false,
             flow_job_tx,
             flow_job_rx,
             pending_commands: Vec::new(),
+        }
+    }
+
+    pub(super) fn trigger_post_prompt_hooks(&self, prompt_label: &str) {
+        if self.async_io && !self.post_prompt_hooks.is_empty() {
+            crate::hooks::spawn_post_prompt_hooks(
+                self.cwd.clone(),
+                self.post_prompt_hooks.clone(),
+                prompt_label.to_string(),
+                self.hook_tx.clone(),
+            );
         }
     }
 
@@ -392,6 +410,18 @@ impl SidebarPlugin for AiCoderPlugin {
                 self.pending_commands.push(SidebarCommand::SetStatus(
                     "Background flow finished (switched to another flow).".to_string(),
                 ));
+            }
+        }
+        while let Ok(outcome) = self.hook_rx.try_recv() {
+            changed = true;
+            if outcome.flowgraph_updated {
+                self.pending_commands.push(SidebarCommand::ReloadFlowGraph);
+            }
+            if !outcome.errors.is_empty() {
+                self.pending_commands.push(SidebarCommand::SetStatus(format!(
+                    "Post-prompt hook error: {}",
+                    outcome.errors.join("; ")
+                )));
             }
         }
         changed

@@ -36,9 +36,23 @@ fn main() -> Result<()> {
              --high-contrast, --hc          Enable WCAG AAA (>= 7:1) high-contrast palette\n  \
              --screen-reader, --sr          Enable screen-reader plain headers & landmarks\n  \
              --reduced-motion, --rm         Pause animated flow pulses\n  \
+             --flowgraph                    Generate flowgraph/graph.json and index.html\n  \
              --help-accessibility, --a11y-help  Print full accessibility & WCAG guide\n  \
              -v, --version                  Print version\n  \
              -h, --help                     Print this help"
+        );
+        return Ok(());
+    }
+
+    if args.iter().any(|a| a == "--flowgraph") {
+        let graph = vimai::flowgraph::generate_flow_graph(&cwd)
+            .map_err(anyhow::Error::msg)?;
+        println!(
+            "Generated flowgraph/graph.json and flowgraph/index.html ({} files, {} links, {} entry, {} exit)",
+            graph.nodes.len(),
+            graph.edges.len(),
+            graph.entrypoints.len(),
+            graph.exitpoints.len()
         );
         return Ok(());
     }

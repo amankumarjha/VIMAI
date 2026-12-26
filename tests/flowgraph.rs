@@ -1,0 +1,119 @@
+use std::fs;
+use tempfile::tempdir;
+
+use vimai::app::{FlowCanvasMode, VimaiApp};
+use vimai::flowgraph::{generate_flow_graph, load_flow_graph, FLOWGRAPH_DIR, FLOWGRAPH_HTML, FLOWGRAPH_JSON};
+use vimai::hooks::run_post_prompt_hooks_sync;
+
+#[test]
+fn generates_flow_graph_json_html_and_canvas_across_languages() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+
+    fs::write(
+        root.join("src/main.rs"),
+        "mod helper;\nconst APP_TAG: &str = \"demo</script>\";\nfn main() {\n    helper::compute_answer();\n    println!(\"{}\", APP_TAG);\n}\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/helper.rs"),
+        "pub static BASE_VAL: i32 = 42;\npub struct Calc;\npub fn compute_answer() -> i32 { BASE_VAL }\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("app.py"),
+        "import helper_py\nMAX_RETRIES = 3\ndef main():\n    return helper_py.fetch_data()\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("helper_py.py"),
+        "ENDPOINT = 'local'\ndef fetch_data():\n    return ENDPOINT\n",
+    )
+    .unwrap();
+
+    let graph = generate_flow_graph(root).unwrap();
+    assert_eq!(graph.nodes.len(), 4);
+    assert!(graph.entrypoints.contains(&"src/main.rs".to_string()));
+    assert!(graph.entrypoints.contains(&"app.py".to_string()));
+    assert!(graph.exitpoints.contains(&"src/helper.rs".to_string()));
+    assert!(graph.exitpoints.contains(&"helper_py.py".to_string()));
+
+    let main_node = graph.nodes.iter().find(|n| n.id == "src/main.rs").unwrap();
+    assert!(main_node.functions.contains(&"main".to_string()));
+    assert!(main_node.variables.contains(&"APP_TAG".to_string()));
+    assert!(main_node.outgoing.contains(&"src/helper.rs".to_string()));
+    assert!(main_node.is_entrypoint);
+
+    let helper_node = graph.nodes.iter().find(|n| n.id == "src/helper.rs").unwrap();
+    assert!(helper_node.functions.contains(&"compute_answer".to_string()));
+    assert!(helper_node.variables.contains(&"BASE_VAL".to_string()));
+    assert!(helper_node.types.contains(&"Calc".to_string()));
+    assert!(helper_node.incoming.contains(&"src/main.rs".to_string()));
+    assert!(helper_node.is_exitpoint);
+
+    // Persisted JSON and XSS-safe standalone HTML exist.
+    let loaded = load_flow_graph(root).unwrap();
+    assert_eq!(loaded.nodes.len(), graph.nodes.len());
+    assert!(root.join(FLOWGRAPH_DIR).join(FLOWGRAPH_JSON).is_file());
+    let html = fs::read_to_string(root.join(FLOWGRAPH_DIR).join(FLOWGRAPH_HTML)).unwrap();
+    assert!(html.contains("VIMAI Flow Graph"));
+
+    // Explicit XSS check on `</script>` escaping in node metadata.
+    let mut xss_graph = graph.clone();
+    xss_graph.nodes[0].label = "demo</script>".to_string();
+    let xss_html = vimai::flowgraph::html::render_flow_graph_html(&xss_graph);
+    assert!(!xss_html.contains("demo</script>"));
+    assert!(xss_html.contains(r"demo<\/script>"));
+
+    // Canvas projection carries file, functions, variables, linkage, and role.
+    let canvas = graph.to_flow_canvas();
+    assert_eq!(canvas.cards.len(), 4);
+    assert!(!canvas.edges.is_empty());
+    let helper_card = canvas.cards.iter().find(|c| c.id == "src/helper.rs").unwrap();
+    assert_eq!(helper_card.files, vec!["src/helper.rs".to_string()]);
+    assert!(helper_card.response.contains("compute_answer"));
+    assert!(helper_card.response.contains("BASE_VAL"));
+    assert!(helper_card.response.contains("EXITPOINT"));
+}
+
+#[test]
+fn post_prompt_hooks_update_flow_graph_and_run_shell_hook() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
+
+    let outcome = run_post_prompt_hooks_sync(
+        root,
+        &[
+            "builtin:flowgraph".to_string(),
+            "printf '%s:%s' \"$VIMAI_HOOK_EVENT\" \"$VIMAI_PROMPT\" > hook_marker.txt".to_string(),
+        ],
+        "Ask",
+    );
+    assert_eq!(outcome.ran_count, 2);
+    assert!(outcome.flowgraph_updated);
+    assert!(outcome.errors.is_empty());
+    assert!(root.join(FLOWGRAPH_DIR).join(FLOWGRAPH_JSON).is_file());
+    assert!(root.join(FLOWGRAPH_DIR).join(FLOWGRAPH_HTML).is_file());
+    assert_eq!(
+        fs::read_to_string(root.join("hook_marker.txt")).unwrap(),
+        "post_prompt:Ask"
+    );
+}
+
+#[test]
+fn app_opens_flow_graph_on_canvas_and_shows_selected_node_details() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/main.rs"), "const X: u8 = 1;\nfn main() {}\n").unwrap();
+
+    let mut app = VimaiApp::new(root).unwrap();
+    app.open_flow_graph_canvas();
+    assert!(app.flow_canvas_active);
+    assert_eq!(app.flow_canvas_mode, FlowCanvasMode::FlowGraph);
+    assert_eq!(app.flow_graph_canvas.cards.len(), 1);
+    assert!(app.status_message.as_deref().unwrap_or("").contains("Flow Graph:"));
+}

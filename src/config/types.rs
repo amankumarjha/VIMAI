@@ -282,6 +282,12 @@ impl Default for AccessibilityConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct HooksConfig {
+    #[serde(default)]
+    pub post_prompt: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Config {
     #[serde(default)]
     pub commands: CommandsConfig,
@@ -307,5 +313,7 @@ pub struct Config {
     pub accessibility: AccessibilityConfig,
     #[serde(default)]
     pub workspace: WorkspaceConfig,
+    #[serde(default)]
+    pub hooks: HooksConfig,
 }
 

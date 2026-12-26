@@ -6,7 +6,7 @@ pub use loader::ConfigManager;
 pub use shortcuts::ShortcutsConfig;
 pub use types::{
     AccessibilityConfig, AiCommitConfig, CommandsConfig, Config, ExplorerConfig, GitConfig,
-    SearchConfig, StateConfig,
+    HooksConfig, SearchConfig, StateConfig,
 };
 
 #[cfg(test)]
