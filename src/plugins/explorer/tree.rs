@@ -245,20 +245,19 @@ impl ExplorerPlugin {
         }
 
         for item in &self.deleted_history {
-            if item.original_path.parent() == Some(dir) && !item.original_path.exists() {
-                if !entries.iter().any(|(p, _, _)| p == &item.original_path) {
-                    let name = item.original_path.file_name().unwrap_or_default().to_string_lossy().to_string();
-                    entries.push((item.original_path.clone(), item.is_dir, name));
-                }
+            if item.original_path.parent() == Some(dir) && !item.original_path.exists()
+                && !entries.iter().any(|(p, _, _)| p == &item.original_path)
+            {
+                let name = item.original_path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                entries.push((item.original_path.clone(), item.is_dir, name));
             }
         }
-
         for (path, marker) in &self.git_status_cache {
-            if marker == "D" && path.parent() == Some(dir) && !path.exists() {
-                if !entries.iter().any(|(p, _, _)| p == path) {
-                    let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
-                    entries.push((path.clone(), false, name));
-                }
+            if marker == "D" && path.parent() == Some(dir) && !path.exists()
+                && !entries.iter().any(|(p, _, _)| p == path)
+            {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                entries.push((path.clone(), false, name));
             }
         }
 

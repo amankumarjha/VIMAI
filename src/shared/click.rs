@@ -23,7 +23,7 @@ impl<T: PartialEq> ClickTracker<T> {
         let is_double = self.last_target.as_ref() == Some(&target)
             && self
                 .last_time
-                .map_or(false, |prev| now.saturating_duration_since(prev) <= threshold);
+                .is_some_and(|prev| now.saturating_duration_since(prev) <= threshold);
         self.last_target = Some(target);
         self.last_time = Some(now);
         is_double

@@ -12,7 +12,6 @@ use std::{
     env,
     io::{self, stdout, Write},
     path::Path,
-    process::Command,
     time::Duration,
 };
 
@@ -69,13 +68,7 @@ fn main() -> Result<()> {
     }
 
     kill_existing_vimai_instances(&cwd);
-
-    let _ = Command::new("git")
-        .args(["config", "--global", "--add", "safe.directory", "*"])
-        .output();
-    let _ = Command::new("git")
-        .args(["config", "--global", "diff.tool", "vimdiff"])
-        .output();
+    configure_scoped_git_env(&cwd);
 
     let initial_branch = vimai::plugins::git::query_current_branch(&cwd);
     let initial_title = if initial_branch.is_empty() {
@@ -109,12 +102,34 @@ fn main() -> Result<()> {
     terminal.show_cursor()?;
 
     remove_pid_file(&cwd);
+    let preview_dir = std::env::temp_dir()
+        .join("vimai_preview")
+        .join(format!("pid_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(preview_dir);
 
     if let Err(err) = app_res {
         eprintln!("VIMAI terminated with error: {:?}", err);
     }
 
     Ok(())
+}
+
+/// Applies workspace-scoped Git settings via `GIT_CONFIG_*` env vars so `~/.gitconfig` is never mutated.
+fn configure_scoped_git_env(cwd: &Path) {
+    let existing = env::var("GIT_CONFIG_COUNT")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(0);
+    let entries = [
+        ("safe.directory".to_string(), cwd.to_string_lossy().to_string()),
+        ("diff.tool".to_string(), "vimdiff".to_string()),
+    ];
+    for (idx, (k, v)) in entries.into_iter().enumerate() {
+        let slot = existing + idx;
+        env::set_var(format!("GIT_CONFIG_KEY_{}", slot), k);
+        env::set_var(format!("GIT_CONFIG_VALUE_{}", slot), v);
+    }
+    env::set_var("GIT_CONFIG_COUNT", (existing + 2).to_string());
 }
 
 fn run_app(

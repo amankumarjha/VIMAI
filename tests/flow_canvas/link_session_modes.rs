@@ -68,9 +68,11 @@ fn test_link_always_asks_session_mode_across_single_target_loop_and_wire_drag() 
     canvas.handle_key(KeyCode::Char('l'), KeyModifiers::empty());
     assert!(canvas.is_selecting_link_session());
     // Screen-reader / roles accessibility renders [DIALOG] Link Session cleanly
-    let mut a11y = vimai::config::AccessibilityConfig::default();
-    a11y.enabled = true;
-    a11y.screen_reader_mode = true;
+    let a11y = vimai::config::AccessibilityConfig {
+        enabled: true,
+        screen_reader_mode: true,
+        ..Default::default()
+    };
     let a11y_popup = render_canvas_with_a11y(&canvas, area, &a11y)
         .iter()
         .map(|l| l.to_string())

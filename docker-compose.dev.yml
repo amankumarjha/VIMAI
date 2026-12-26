@@ -4,6 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: dev
     image: vimai:dev
     network_mode: host
     userns_mode: keep-id
@@ -26,4 +27,9 @@ services:
     volumes:
       - .:${PWD:-/workspace}:z
       - ${HOME:-/tmp/vimai-home}:${HOME:-/tmp/vimai-home}
-    command: ["vimai"]
+      - vimai-cargo-cache:/usr/local/cargo/registry
+      - vimai-target-cache:${PWD:-/workspace}/target
+
+volumes:
+  vimai-cargo-cache:
+  vimai-target-cache:

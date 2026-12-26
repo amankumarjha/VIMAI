@@ -224,7 +224,7 @@ pub fn render_canvas_with_a11y(
 
     if !theme.rm {
         for card in &canvas.cards {
-            render_in_box_flow_balls(card, &canvas.edges, canvas, &mut grid, vp, theme);
+            render_in_box_flow_balls(card, &canvas.edges, canvas, &mut grid, vp);
         }
     }
 

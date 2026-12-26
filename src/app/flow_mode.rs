@@ -1,7 +1,3 @@
-use crossterm::event::{KeyCode, KeyModifiers};
-
-use crate::flow_canvas::CanvasAction;
-
 use super::types::{FlowCanvasMode, VimaiApp, PRIMARY_PANE_ID};
 
 impl VimaiApp {
@@ -110,7 +106,12 @@ impl VimaiApp {
         }
     }
 
-    fn activate_flow_canvas(&mut self, mode: Option<FlowCanvasMode>, focus_primary: bool) {
+    fn activate_flow_canvas(
+        &mut self,
+        mode: Option<FlowCanvasMode>,
+        focus_primary: bool,
+        rearrange: bool,
+    ) {
         let was_active = self.flow_canvas_active;
         if let Some(m) = mode {
             self.flow_canvas_mode = m;
@@ -124,24 +125,29 @@ impl VimaiApp {
         } else if self.flow_terminal_collapsed {
             self.set_flow_terminal_collapsed(true);
         }
-        self.active_flow_canvas_mut().rearrange_cards();
+        if rearrange {
+            self.active_flow_canvas_mut().rearrange_cards();
+        }
     }
 
     pub fn open_flow_canvas(&mut self) {
-        self.activate_flow_canvas(None, true);
+        self.activate_flow_canvas(None, true, true);
     }
 
     pub fn open_custom_flow_canvas(&mut self) {
-        self.activate_flow_canvas(Some(FlowCanvasMode::Custom), false);
+        self.activate_flow_canvas(Some(FlowCanvasMode::Custom), false, true);
     }
 
     pub fn open_default_flow_canvas(&mut self) {
-        self.activate_flow_canvas(Some(FlowCanvasMode::DefaultDag), true);
+        self.activate_flow_canvas(Some(FlowCanvasMode::DefaultDag), true, true);
     }
 
     pub fn open_flow_graph_canvas(&mut self) {
         if !self.flow_graph_canvas.cards.is_empty() {
-            self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true);
+            if let Ok(g) = crate::flowgraph::load_flow_graph(&self.cwd) {
+                let _ = self.apply_reloaded_flow_graph(&g);
+            }
+            self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true, false);
             return;
         }
         let graph = crate::flowgraph::load_flow_graph(&self.cwd)
@@ -158,7 +164,7 @@ impl VimaiApp {
                     crate::flowgraph::FLOWGRAPH_HTML
                 );
                 self.flow_graph_canvas = g.to_flow_canvas();
-                self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true);
+                self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true, true);
                 self.status_message = Some(summary);
             }
             Err(err) => {
@@ -167,43 +173,40 @@ impl VimaiApp {
         }
     }
 
+    fn apply_reloaded_flow_graph(&mut self, g: &crate::flowgraph::FlowGraph) -> String {
+        let prev_sel = self.flow_graph_canvas.selected_card_id.clone();
+        let prev_sx = self.flow_graph_canvas.scroll_x;
+        let prev_sy = self.flow_graph_canvas.scroll_y;
+        let mut next_canvas = g.to_flow_canvas();
+        if let Some(ref sel) = prev_sel {
+            if next_canvas.cards.iter().any(|c| &c.id == sel) {
+                next_canvas.selected_card_id = Some(sel.clone());
+            }
+        }
+        next_canvas.scroll_x = prev_sx;
+        next_canvas.scroll_y = prev_sy;
+        self.flow_graph_canvas = next_canvas;
+        format!(
+            "Flow Graph updated: {} files, {} links ({}/{})",
+            g.nodes.len(),
+            g.edges.len(),
+            crate::flowgraph::FLOWGRAPH_DIR,
+            crate::flowgraph::FLOWGRAPH_HTML
+        )
+    }
+
     pub fn reload_flow_graph_canvas(&mut self) {
         if let Ok(g) = crate::flowgraph::load_flow_graph(&self.cwd) {
-            let prev_sel = self.flow_graph_canvas.selected_card_id.clone();
-            let prev_sx = self.flow_graph_canvas.scroll_x;
-            let prev_sy = self.flow_graph_canvas.scroll_y;
-            let mut next_canvas = g.to_flow_canvas();
-            if let Some(ref sel) = prev_sel {
-                if next_canvas.cards.iter().any(|c| &c.id == sel) {
-                    next_canvas.selected_card_id = Some(sel.clone());
-                }
-            }
-            next_canvas.scroll_x = prev_sx;
-            next_canvas.scroll_y = prev_sy;
-            self.flow_graph_canvas = next_canvas;
-            self.status_message = Some(format!(
-                "Flow Graph updated: {} files, {} links ({}/{})",
-                g.nodes.len(),
-                g.edges.len(),
-                crate::flowgraph::FLOWGRAPH_DIR,
-                crate::flowgraph::FLOWGRAPH_HTML
-            ));
+            self.status_message = Some(self.apply_reloaded_flow_graph(&g));
         }
     }
 
     pub fn refresh_flow_graph_canvas(&mut self, open_if_closed: bool) {
         match crate::flowgraph::generate_flow_graph(&self.cwd) {
             Ok(g) => {
-                let summary = format!(
-                    "Flow Graph updated: {} files, {} links ({}/{})",
-                    g.nodes.len(),
-                    g.edges.len(),
-                    crate::flowgraph::FLOWGRAPH_DIR,
-                    crate::flowgraph::FLOWGRAPH_HTML
-                );
-                self.flow_graph_canvas = g.to_flow_canvas();
+                let summary = self.apply_reloaded_flow_graph(&g);
                 if open_if_closed {
-                    self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true);
+                    self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true, false);
                 }
                 self.status_message = Some(summary);
             }
@@ -222,7 +225,7 @@ impl VimaiApp {
         if self.flow_canvas_active {
             self.close_flow_canvas();
         } else {
-            self.activate_flow_canvas(None, true);
+            self.activate_flow_canvas(None, true, true);
         }
     }
 
@@ -236,16 +239,11 @@ impl VimaiApp {
 
     pub fn active_flow_canvas(&self) -> &crate::flow_canvas::AgentFlowCanvas {
         match self.flow_canvas_mode {
-            FlowCanvasMode::Custom => {
-                if let Some(canvas) = self
-                    .sidebar_host
-                    .get_plugin("aicoder")
-                    .and_then(|p| p.custom_flow_canvas())
-                {
-                    return canvas;
-                }
-                &self.custom_flow_canvas
-            }
+            FlowCanvasMode::Custom => self
+                .sidebar_host
+                .get_plugin("aicoder")
+                .and_then(|p| p.custom_flow_canvas())
+                .unwrap_or(&self.custom_flow_canvas),
             FlowCanvasMode::FlowGraph => &self.flow_graph_canvas,
             FlowCanvasMode::DefaultDag => &self.flow_canvas,
         }
@@ -253,121 +251,13 @@ impl VimaiApp {
 
     pub fn active_flow_canvas_mut(&mut self) -> &mut crate::flow_canvas::AgentFlowCanvas {
         match self.flow_canvas_mode {
-            FlowCanvasMode::Custom => {
-                if let Some(canvas) = self
-                    .sidebar_host
-                    .get_plugin_mut("aicoder")
-                    .and_then(|p| p.custom_flow_canvas_mut())
-                {
-                    return canvas;
-                }
-                &mut self.custom_flow_canvas
-            }
+            FlowCanvasMode::Custom => self
+                .sidebar_host
+                .get_plugin_mut("aicoder")
+                .and_then(|p| p.custom_flow_canvas_mut())
+                .unwrap_or(&mut self.custom_flow_canvas),
             FlowCanvasMode::FlowGraph => &mut self.flow_graph_canvas,
             FlowCanvasMode::DefaultDag => &mut self.flow_canvas,
-        }
-    }
-
-    /// Persists custom flow JSON when a canvas link operation completes.
-    pub fn autosave_flow_if_linked(&mut self, msg: &str) {
-        if msg.starts_with("Linked [") && self.flow_canvas_mode == FlowCanvasMode::Custom {
-            if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
-                plugin.autosave_custom_flow();
-            }
-        }
-    }
-
-    /// Applies an emitted `CanvasAction` from keyboard or mouse interaction consistently.
-    pub(crate) fn apply_flow_canvas_action(
-        &mut self,
-        action: CanvasAction,
-        prev_selected: Option<String>,
-        announce_none_selection: bool,
-    ) {
-        match action {
-            CanvasAction::Close => self.close_flow_canvas(),
-            CanvasAction::StatusMessage(msg) => {
-                if msg == "Flow run started!" {
-                    if self.flow_canvas_mode == FlowCanvasMode::FlowGraph {
-                        if let Some(file) = self
-                            .flow_graph_canvas
-                            .selected_card()
-                            .and_then(|c| c.files.first())
-                            .cloned()
-                        {
-                            let full_path = self.cwd.join(&file);
-                            self.close_flow_canvas();
-                            self.open_file_in_editor(&full_path, None);
-                        }
-                        return;
-                    }
-                    if self.flow_canvas_mode == FlowCanvasMode::Custom {
-                        let active_file = self.active_file.clone();
-                        let cmds = if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
-                            plugin.run_custom_flow_pipeline(active_file.as_deref())
-                        } else {
-                            Vec::new()
-                        };
-                        for c in cmds {
-                            self.apply_sidebar_command(c);
-                        }
-                        return;
-                    }
-                    let preview_msg =
-                        "Default DAG preview run started (open a Custom Flow to run commands)"
-                            .to_string();
-                    self.announce_polite(&preview_msg);
-                    self.status_message = Some(preview_msg);
-                    return;
-                }
-                self.autosave_flow_if_linked(&msg);
-                let lower = msg.to_lowercase();
-                if lower.contains("cannot")
-                    || lower.contains("invalid")
-                    || lower.contains("at least 1")
-                {
-                    self.announce_error(&msg);
-                } else {
-                    self.announce_polite(&msg);
-                }
-                self.status_message = Some(msg);
-            }
-            CanvasAction::NewFlow | CanvasAction::SwitchFlow => {
-                let ch = if matches!(action, CanvasAction::NewFlow) { 'N' } else { 'F' };
-                if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
-                    let cmds = plugin.handle_key(KeyCode::Char(ch), KeyModifiers::empty(), &self.config);
-                    for cmd in cmds {
-                        self.apply_sidebar_command(cmd);
-                    }
-                }
-            }
-            CanvasAction::None if announce_none_selection => {
-                if prev_selected != self.active_flow_canvas().selected_card_id {
-                    if self.flow_canvas_mode == FlowCanvasMode::FlowGraph {
-                        if let Some(card) = self.flow_graph_canvas.selected_card() {
-                            let one_line = card.response.replace('\n', " | ");
-                            self.status_message = Some(one_line.clone());
-                            if self.config.accessibility.screen_reader_mode
-                                || self.config.accessibility.enabled
-                            {
-                                self.announce_polite(&one_line);
-                            }
-                        }
-                    } else if self.config.accessibility.screen_reader_mode
-                        || self.config.accessibility.enabled
-                    {
-                        if let Some(desc) =
-                            self.active_flow_canvas().selected_card_accessible_description()
-                        {
-                            self.status_message = Some(desc.clone());
-                            self.announce_polite(&desc);
-                        } else {
-                            self.announce_polite("No card selected on canvas");
-                        }
-                    }
-                }
-            }
-            CanvasAction::None => {}
         }
     }
 }

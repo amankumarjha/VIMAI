@@ -1,66 +1,16 @@
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
 use crate::plugins::SidebarCommand;
 
+use super::snapshot::{
+    owner_root_for, push_deleted_history, snapshot_dir_entries, write_private_preview_file,
+    MAX_SNAPSHOT_FILE_BYTES,
+};
 use super::tree::WORKSPACE_HEADER_PATH;
-use super::types::{DeletedEntry, DeletedItem, ExplorerPlugin, TreeItem};
-
-fn snapshot_dir_entries(root: &Path, current: &Path, out: &mut Vec<DeletedEntry>) -> Result<(), String> {
-    let dir_entries = fs::read_dir(current)
-        .map_err(|e| format!("Failed to read '{}': {}", current.display(), e))?;
-    for entry_res in dir_entries {
-        let entry = entry_res
-            .map_err(|e| format!("Failed to inspect '{}': {}", current.display(), e))?;
-        let path = entry.path();
-        let rel_path = path
-            .strip_prefix(root)
-            .map_err(|e| format!("Invalid path '{}': {}", path.display(), e))?
-            .to_path_buf();
-        let file_type = entry
-            .file_type()
-            .map_err(|e| format!("Failed to stat '{}': {}", path.display(), e))?;
-        if file_type.is_symlink() {
-            let target = fs::read_link(&path)
-                .map_err(|e| format!("Failed to read symlink '{}': {}", path.display(), e))?;
-            out.push(DeletedEntry {
-                rel_path,
-                is_dir: false,
-                content: None,
-                symlink_target: Some(target),
-            });
-        } else if file_type.is_dir() {
-            out.push(DeletedEntry {
-                rel_path,
-                is_dir: true,
-                content: None,
-                symlink_target: None,
-            });
-            snapshot_dir_entries(root, &path, out)?;
-        } else if file_type.is_file() {
-            let content = fs::read(&path)
-                .map_err(|e| format!("Failed to snapshot '{}': {}", path.display(), e))?;
-            out.push(DeletedEntry {
-                rel_path,
-                is_dir: false,
-                content: Some(content),
-                symlink_target: None,
-            });
-        }
-    }
-    Ok(())
-}
-
-fn is_auto_test_name(name: &str) -> bool {
-    if let Some(rest) = name.strip_prefix("test-") {
-        let num_part = rest.strip_suffix(".txt").unwrap_or(rest);
-        !num_part.is_empty() && num_part.chars().all(|c| c.is_ascii_digit())
-    } else {
-        false
-    }
-}
+use super::types::{DeletedItem, ExplorerPlugin, TreeItem};
 
 impl ExplorerPlugin {
     pub fn execute_file_action(&mut self, action_id: &str) -> Vec<SidebarCommand> {
@@ -141,7 +91,8 @@ impl ExplorerPlugin {
         }
         if item.is_dir {
             let mut entries = Vec::new();
-            if let Err(err) = snapshot_dir_entries(&item.path, &item.path, &mut entries) {
+            let mut total_bytes = 0u64;
+            if let Err(err) = snapshot_dir_entries(&item.path, &item.path, &mut total_bytes, &mut entries) {
                 self.last_error = Some(err);
                 return;
             }
@@ -155,13 +106,24 @@ impl ExplorerPlugin {
             }
             self.selected_files
                 .retain(|p| p != &item.path && !p.starts_with(&item.path));
-            self.deleted_history.push(DeletedItem {
-                original_path: item.path,
-                is_dir: true,
-                content: None,
-                entries,
-            });
+            push_deleted_history(
+                &mut self.deleted_history,
+                DeletedItem {
+                    original_path: item.path,
+                    is_dir: true,
+                    content: None,
+                    entries,
+                },
+            );
         } else {
+            let meta_len = fs::metadata(&item.path).map(|m| m.len()).unwrap_or(0);
+            if meta_len > MAX_SNAPSHOT_FILE_BYTES {
+                self.last_error = Some(format!(
+                    "Refusing to delete '{}': exceeds 16 MB undo snapshot limit",
+                    item.path.display()
+                ));
+                return;
+            }
             let content = match fs::read(&item.path) {
                 Ok(bytes) => Some(bytes),
                 Err(err) => {
@@ -182,12 +144,15 @@ impl ExplorerPlugin {
                 return;
             }
             self.selected_files.retain(|p| p != &item.path);
-            self.deleted_history.push(DeletedItem {
-                original_path: item.path,
-                is_dir: false,
-                content,
-                entries: Vec::new(),
-            });
+            push_deleted_history(
+                &mut self.deleted_history,
+                DeletedItem {
+                    original_path: item.path,
+                    is_dir: false,
+                    content,
+                    entries: Vec::new(),
+                },
+            );
         }
         self.rebuild_tree();
     }
@@ -198,17 +163,20 @@ impl ExplorerPlugin {
         }
 
         let content_opt = self.deleted_history.iter().rev().find_map(|d| {
-            (d.original_path == item.path).then(|| d.content.clone()).flatten()
+            (d.original_path == item.path)
+                .then(|| d.content.clone())
+                .flatten()
         });
 
         let content = if let Some(bytes) = content_opt {
             Some(bytes)
         } else {
-            let rel_path = item.path.strip_prefix(&self.cwd).unwrap_or(&item.path);
+            let repo_root = owner_root_for(&item.path, &self.roots, &self.cwd);
+            let rel_path = item.path.strip_prefix(repo_root).unwrap_or(&item.path);
             let rel_str = rel_path.to_string_lossy().to_string();
             std::process::Command::new("git")
                 .args(["show", &format!("HEAD:{}", rel_str)])
-                .current_dir(&self.cwd)
+                .current_dir(repo_root)
                 .output()
                 .ok()
                 .filter(|out| out.status.success())
@@ -216,13 +184,7 @@ impl ExplorerPlugin {
         };
 
         if let Some(bytes) = content {
-            let preview_dir = std::env::temp_dir()
-                .join("vimai_preview")
-                .join(format!("pid_{}", std::process::id()));
-            let _ = fs::create_dir_all(&preview_dir);
-            let filename = item.path.file_name().unwrap_or_default();
-            let preview_file = preview_dir.join(filename);
-            if fs::write(&preview_file, bytes).is_ok() {
+            if let Some(preview_file) = write_private_preview_file(&item.path, &bytes) {
                 return preview_file;
             }
         }
@@ -296,85 +258,5 @@ impl ExplorerPlugin {
             self.last_error = Some(format!("Partial restore errors: {}", errors.join("; ")));
         }
         self.rebuild_tree();
-    }
-
-    pub fn target_directory_for_creation(&self) -> PathBuf {
-        let ws_header = PathBuf::from(WORKSPACE_HEADER_PATH);
-        if let Some(item) = self.items.get(self.selected) {
-            if item.path == ws_header || self.roots.contains(&item.path) || item.path == self.cwd {
-                self.get_selected_root().unwrap_or_else(|| self.cwd.clone())
-            } else if item.is_dir {
-                let name = item.path.file_name().unwrap_or_default().to_string_lossy();
-                if is_auto_test_name(&name) {
-                    item.path.parent().unwrap_or(&self.cwd).to_path_buf()
-                } else {
-                    item.path.clone()
-                }
-            } else {
-                item.path.parent().unwrap_or(&self.cwd).to_path_buf()
-            }
-        } else {
-            self.get_selected_root().unwrap_or_else(|| self.cwd.clone())
-        }
-    }
-
-    fn create_auto_entry(&mut self, is_dir: bool) -> Option<PathBuf> {
-        let target_dir = self.target_directory_for_creation();
-        let _ = fs::create_dir_all(&target_dir);
-
-        let mut i = 1usize;
-        let target_path = loop {
-            let name = if is_dir {
-                format!("test-{}", i)
-            } else {
-                format!("test-{}.txt", i)
-            };
-            let path = target_dir.join(name);
-            if !path.exists() {
-                break path;
-            }
-            i += 1;
-        };
-
-        let created = if is_dir {
-            fs::create_dir_all(&target_path).is_ok()
-        } else {
-            fs::write(&target_path, "").is_ok()
-        };
-        if created {
-            self.expanded.insert(target_dir);
-            self.rebuild_tree();
-            if let Some(pos) = self.items.iter().position(|it| it.path == target_path) {
-                self.selected = pos;
-            }
-            Some(target_path)
-        } else {
-            None
-        }
-    }
-
-    pub fn create_auto_file(&mut self) -> Option<PathBuf> {
-        self.create_auto_entry(false)
-    }
-
-    pub fn create_auto_dir(&mut self) -> Option<PathBuf> {
-        self.create_auto_entry(true)
-    }
-
-    pub fn commit_create(&mut self) {
-        if let Some(mode) = self.create_mode.take() {
-            if !self.create_name.is_empty() {
-                let target_dir = self.target_directory_for_creation();
-                let target_path = target_dir.join(&self.create_name);
-                if mode == "file" {
-                    let _ = fs::write(&target_path, "");
-                } else {
-                    let _ = fs::create_dir_all(&target_path);
-                }
-                self.expanded.insert(target_dir);
-                self.rebuild_tree();
-            }
-            self.create_name.clear();
-        }
     }
 }

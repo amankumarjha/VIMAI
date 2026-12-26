@@ -4,6 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: prod
     image: vimai:prod
     network_mode: host
     userns_mode: keep-id
@@ -14,6 +15,7 @@ services:
     tty: true
     working_dir: ${PWD:-/workspace}
     environment:
+      - HOME=/tmp/vimai-home
       - VIMAI_HOST_HOME=${HOME:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}

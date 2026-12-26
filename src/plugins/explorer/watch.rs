@@ -60,9 +60,9 @@ impl ExplorerPlugin {
         });
 
         for path in desired {
-            if !self.watched_wds.contains_key(&path) {
-                if let Some(wd) = handle.add_watch(&path, WATCH_EXPLORER_DIR_MASK) {
-                    self.watched_wds.insert(path, wd);
+            if let std::collections::hash_map::Entry::Vacant(e) = self.watched_wds.entry(path) {
+                if let Some(wd) = handle.add_watch(e.key(), WATCH_EXPLORER_DIR_MASK) {
+                    e.insert(wd);
                 }
             }
         }

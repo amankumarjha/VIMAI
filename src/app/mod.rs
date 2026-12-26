@@ -1,7 +1,9 @@
 pub mod accessibility;
 pub mod commands;
+mod commands_ext;
 pub mod editor;
 pub mod flow_mode;
+mod flow_mode_actions;
 pub mod key_events;
 pub mod labels;
 pub mod mouse;
@@ -94,6 +96,15 @@ impl VimaiApp {
             .map(|g| g.to_flow_canvas())
             .unwrap_or_else(crate::flow_canvas::AgentFlowCanvas::new_empty);
 
+        let mut existing_ids = Vec::new();
+        crate::layout::collect_leaf_ids(&layout, &mut existing_ids);
+        let max_pane_id = existing_ids
+            .into_iter()
+            .chain(persisted.panes.keys().copied())
+            .max()
+            .unwrap_or(3);
+        let next_pane_id = max_pane_id.saturating_add(1).max(4);
+
         let mut app = Self {
             cwd: cwd.to_path_buf(),
             config,
@@ -108,7 +119,7 @@ impl VimaiApp {
             accessibility_help_visible_height: std::cell::Cell::new(15),
             status_message: (!config_warnings.is_empty()).then(|| config_warnings.join(" | ")),
             should_quit: false,
-            next_pane_id: 4,
+            next_pane_id,
             workspace_roots,
             workspace_name: persisted.workspace_name.clone(),
             open_folder_popup: OpenFolderPopup::default(),
@@ -214,10 +225,10 @@ impl VimaiApp {
             }
         }
 
-        if self.file_watcher.poll_file_changed() || self.pending_editor_reload {
-            if self.try_reload_active_file() {
-                had_output = true;
-            }
+        if (self.file_watcher.poll_file_changed() || self.pending_editor_reload)
+            && self.try_reload_active_file()
+        {
+            had_output = true;
         }
 
         if self.sidebar_host.poll_events() {

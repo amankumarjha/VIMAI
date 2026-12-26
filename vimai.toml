@@ -57,6 +57,7 @@ model = "${env:OPENAI_MODEL:-gpt-4o}"
 use_thinking_model = false
 timeout_secs = 300
 
+# Retained for schema compatibility and reference; built-in Rust plugins implement these directly.
 [explorer.commands]
 walk = ["ls -a -tr -F", "grep -v '^\\.\\.\\?/$'"]
 create_dir = ["mkdir -p"]
@@ -94,11 +95,13 @@ load_state_file = false
 case_insensitive = "-i"
 whole_word = "-w"
 
+# Retained for schema compatibility and reference; built-in Rust plugins implement these directly.
 [search.commands]
 search = ["grep $FLAGS -rnE \"$QUERY\" .", "head -n 300"]
 replace = ["sed -i \"s/$QUERY/$REPLACEMENT/g\" \"$FILE\""]
 replace_all = ["grep $FLAGS -lRE \"$QUERY\" . | xargs sed -i \"s/$QUERY/$REPLACEMENT/g\""]
 
+# Retained for schema compatibility and reference; built-in Rust plugins implement these directly.
 [git.commands]
 status = ["git status --branch --porcelain=1"]
 branches = ["git branch --format='%(refname:short)'"]
@@ -117,6 +120,7 @@ branch_create = ["git checkout -b \"$BRANCH\""]
 stage_all = ["git add --all"]
 unstage_all = ["git reset HEAD"]
 
+# Retained for schema compatibility and reference; built-in Rust plugins implement these directly.
 [file_search.commands]
 list = ["find . -maxdepth 6 -not -path '*/.*' -ipath \"*$QUERY*\""]
 

@@ -227,9 +227,7 @@ pub fn adapt_lines_for_accessibility(
                     if sr {
                         let cleaned = span
                             .content
-                            .replace('│', " ")
-                            .replace('├', " ")
-                            .replace('└', " ")
+                            .replace(['│', '├', '└'], " ")
                             .replace('─', "-");
                         span.content = cleaned.into();
                     }

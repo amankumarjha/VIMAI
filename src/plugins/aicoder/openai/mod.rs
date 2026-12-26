@@ -126,7 +126,7 @@ impl DummyOpenAiClient {
                         let default_val = &inner[def_idx + 2..];
                         std::env::var(var_name).unwrap_or_else(|_| default_val.to_string())
                     } else {
-                        std::env::var(inner).unwrap_or_else(|_| m)
+                        std::env::var(inner).unwrap_or(m)
                     }
                 } else {
                     m

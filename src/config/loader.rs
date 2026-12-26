@@ -112,8 +112,9 @@ impl ConfigManager {
                     if let Some((k, v)) = clean.split_once('=') {
                         let k = k.trim().to_string();
                         let mut v = v.trim().to_string();
-                        if (v.starts_with('"') && v.ends_with('"'))
-                            || (v.starts_with('\'') && v.ends_with('\''))
+                        if v.len() >= 2
+                            && ((v.starts_with('"') && v.ends_with('"'))
+                                || (v.starts_with('\'') && v.ends_with('\'')))
                         {
                             v = v[1..v.len() - 1].to_string();
                         } else if let Some((before_hash, _)) = v.split_once(" #") {
@@ -206,8 +207,12 @@ impl ConfigManager {
         expand(&mut cfg.shortcuts.skip_to_main);
         expand(&mut cfg.shortcuts.toggle_pane_expand);
 
+        cfg.commands.pane1_left =
+            Self::expand_env_string(&cfg.commands.pane1_left, env_bindings);
         cfg.commands.pane2_right_top =
             Self::expand_env_string(&cfg.commands.pane2_right_top, env_bindings);
+        cfg.commands.pane3_right_bottom =
+            Self::expand_env_string(&cfg.commands.pane3_right_bottom, env_bindings);
         if let Some(ref mut ai) = cfg.explorer.ai_commit {
             ai.model = Self::expand_env_string(&ai.model, env_bindings);
         }

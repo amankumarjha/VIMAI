@@ -165,9 +165,9 @@ fn command_palette_render_lines_count() {
     let plugin = CommandPalettePlugin::new(dir.path(), &cfg);
     // At width 80, all 29 items fit without wrapping
     assert_eq!(plugin.render_lines(80).len(), 29);
-    // At width 40, item 14 and item 18 wrap to 2 lines each
+    // At width 40, item 13 ("Accessibility Help & WCAG Guide (F1)") wraps to 2 lines
     let lines = plugin.render_lines(40);
-    assert_eq!(lines.len(), 31);
+    assert_eq!(lines.len(), 30);
     for line in &lines {
         assert!(line.chars().count() <= 40, "Line exceeds width 40: {:?}", line);
     }
@@ -197,14 +197,13 @@ fn command_palette_word_wraps_at_narrow_width() {
     let cfg = Config::default();
     let mut plugin = CommandPalettePlugin::new(dir.path(), &cfg);
 
-    // At width 40: items 0..12 do not wrap; item 13 wraps into rows 13 and 14; item 17 wraps into 18 and 19
+    // At width 40: items 0..12 do not wrap; item 13 wraps into rows 13 and 14; item 17 fits on row 18
     let lines40 = plugin.render_lines(40);
-    assert_eq!(lines40.len(), 31);
+    assert_eq!(lines40.len(), 30);
     assert_eq!(plugin.handle_click(13, &cfg), vec![SidebarCommand::ShowAccessibilityHelp]);
     assert_eq!(plugin.handle_click(14, &cfg), vec![SidebarCommand::ShowAccessibilityHelp]);
     assert_eq!(plugin.handle_click(15, &cfg), vec![SidebarCommand::ToggleAccessibility]);
     assert_eq!(plugin.handle_click(18, &cfg), vec![SidebarCommand::OpenFlowCanvas]);
-    assert_eq!(plugin.handle_click(19, &cfg), vec![SidebarCommand::OpenFlowCanvas]);
 
     // At width 28: multiple items wrap with hanging indentation
     let lines28 = plugin.render_lines(28);
@@ -278,7 +277,7 @@ fn command_palette_execute_accessibility_commands() {
     assert_eq!(plugin.execute_by_index(24, &cfg), vec![SidebarCommand::RefreshFlowGraph]);
     assert_eq!(
         plugin.execute_by_index(25, &cfg),
-        vec![SidebarCommand::RunInTerminal("python3 -m http.server 8765 --directory flowgraph".to_string())]
+        vec![SidebarCommand::RunInTerminal("python3 -m http.server 8765 --bind 127.0.0.1 --directory flowgraph".to_string())]
     );
     assert_eq!(
         plugin.execute_by_index(18, &cfg),

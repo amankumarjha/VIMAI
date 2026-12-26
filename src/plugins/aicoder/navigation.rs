@@ -130,7 +130,11 @@ impl AiCoderPlugin {
             }
             AiCoderSection::AddFlow => self.trigger_custom_flow_execution(target_file.as_deref()),
         };
-        self.trigger_post_prompt_hooks(self.active_section.title());
+        if self.active_section != AiCoderSection::AddFlow
+            || (!self.async_io && !self.custom_flow_workflow.canvas.cards.is_empty())
+        {
+            self.trigger_post_prompt_hooks(self.active_section.title());
+        }
         cmds
     }
 

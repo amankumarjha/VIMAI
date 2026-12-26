@@ -79,7 +79,7 @@ pub fn animation_tick() -> usize {
 
 /// Generates a flowing dotted line with an animated traveling packet pulse.
 pub fn flowing_dotted_connector(max_w: usize, tick: usize, is_cross_session: bool) -> Vec<String> {
-    let w = max_w.max(30).min(70);
+    let w = max_w.clamp(30, 70);
     let dot_space = w.saturating_sub(26).max(8);
     let pulse_idx = tick % dot_space;
 
@@ -96,10 +96,10 @@ pub fn flowing_dotted_connector(max_w: usize, tick: usize, is_cross_session: boo
 
     let mut lines = Vec::new();
     if is_cross_session {
-        lines.push(format!("    │   ════════► [NEW SESSION HANDSHAKE] ════════►"));
+        lines.push("    │   ════════► [NEW SESSION HANDSHAKE] ════════►".to_string());
         lines.push(format!("    ▼   {} [Transfer: Code Context] ──►", dots));
     } else {
-        lines.push(format!("    │   (Same Session Active Bus)"));
+        lines.push("    │   (Same Session Active Bus)".to_string());
         lines.push(format!("    ▼   {} [FlowFile: In-Transit Data] ──►", dots));
     }
     lines
@@ -111,7 +111,7 @@ pub fn styled_flowing_dotted_connector(
     tick: usize,
     is_cross_session: bool,
 ) -> Vec<Line<'static>> {
-    let w = max_w.max(30).min(70);
+    let w = max_w.clamp(30, 70);
     let dot_space = w.saturating_sub(26).max(8);
     let pulse_idx = tick % dot_space;
 
@@ -164,7 +164,7 @@ pub fn styled_flowing_dotted_connector(
 
 /// Generates a visual progress bar with an animated moving wave/spinner.
 pub fn flowing_progress_bar(width: usize, percent: usize, tick: usize) -> (String, String) {
-    let bar_width = width.saturating_sub(24).max(10).min(32);
+    let bar_width = width.saturating_sub(24).clamp(10, 32);
     let filled = (bar_width * percent) / 100;
     let spinners = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
     let spinner = spinners[tick % spinners.len()];

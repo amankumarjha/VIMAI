@@ -41,6 +41,7 @@ pub struct FlowCard {
 }
 
 impl FlowCard {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: impl Into<String>,
         title: impl Into<String>,

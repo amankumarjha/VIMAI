@@ -57,7 +57,7 @@ impl VimaiApp {
             "  create file from explorer".to_string(),
             "  create dir from explorer".to_string(),
             "  remove selected external file or dir".to_string(),
-            "docs/neovim-shortcuts-reference.md".to_string(),
+            "README.md".to_string(),
         ]
     }
 
@@ -100,17 +100,17 @@ impl VimaiApp {
         );
 
         vec![
-            ("File Search ", "alt+e".to_string()),
-            ("Search ", "alt+f".to_string()),
-            ("Split ", format!("alt+{},{}", v_bind, h_bind)),
-            ("Expand/Collapse ", format!("alt+{}", expand_bind)),
-            ("New Tab ", format!("alt+{}", tab_bind)),
-            ("Reset Layout ", format!("alt+{}", reset_bind)),
-            ("Close ", format!("alt+{}", close_bind)),
-            ("Resize ", "alt+arrows".to_string()),
+            ("File Search ", format!("{}+e", base)),
+            ("Search ", format!("{}+f", base)),
+            ("Split ", format!("{}+{},{}", base, v_bind, h_bind)),
+            ("Expand/Collapse ", format!("{}+{}", base, expand_bind)),
+            ("New Tab ", format!("{}+{}", base, tab_bind)),
+            ("Reset Layout ", format!("{}+{}", base, reset_bind)),
+            ("Close ", format!("{}+{}", base, close_bind)),
+            ("Resize ", format!("{}+arrows", base)),
             ("Focus ", "Tab/Shift+Tab".to_string()),
-            ("Help ", "alt+m".to_string()),
-            ("Quit ", "alt+q".to_string()),
+            ("Help ", format!("{}+m", base)),
+            ("Quit ", format!("{}+q", base)),
         ]
     }
 

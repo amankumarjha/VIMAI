@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use crate::layout::{activate_tab, collect_leaf_ids, split_leaf, SplitDirection};
+use crate::layout::SplitDirection;
 use crate::plugins::SidebarCommand;
 
-use super::types::{ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID, SECONDARY_PANE_ID, VimaiApp};
+use super::types::{ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID, VimaiApp};
 
 impl VimaiApp {
     pub(crate) fn activate_sidebar_view(&mut self, id: &str) {
@@ -148,7 +148,12 @@ impl VimaiApp {
                 });
             let removed = match matched {
                 Some(pos) => self.workspace_roots.remove(pos),
-                None => self.workspace_roots.pop().unwrap(),
+                None => {
+                    let msg = "No matching workspace folder selected".to_string();
+                    self.status_message = Some(msg.clone());
+                    self.announce_error(&msg);
+                    return;
+                }
             };
             self.apply_removed_roots(vec![removed]);
         } else if let Some(removed) = self.workspace_roots.pop() {
@@ -179,13 +184,8 @@ impl VimaiApp {
             SidebarCommand::RemoveExternal => self.remove_folder_from_workspace(None),
             SidebarCommand::RemoveFolderFromWorkspace(target) => match target {
                 Some(path) => self.remove_folder_from_workspace(Some(&path)),
-                None => {
-                    if self.workspace_roots.len() <= 1 {
-                        self.remove_folder_from_workspace(None);
-                    } else {
-                        self.show_remove_folder_from_workspace_popup();
-                    }
-                }
+                None if self.workspace_roots.len() <= 1 => self.remove_folder_from_workspace(None),
+                None => self.show_remove_folder_from_workspace_popup(),
             },
             SidebarCommand::SplitVertical => self.split_active_pane(SplitDirection::Vertical),
             SidebarCommand::SplitHorizontal => self.split_active_pane(SplitDirection::Horizontal),
@@ -220,156 +220,66 @@ impl VimaiApp {
             SidebarCommand::CreateFolder => self.run_explorer_action("create-auto-dir"),
             SidebarCommand::DeleteSelected => self.run_explorer_action("delete"),
             SidebarCommand::RestoreDeleted => self.run_explorer_action("restore"),
-            SidebarCommand::SaveWorkspace(name) => {
-                let saved_name = (!name.is_empty()).then(|| name.clone());
-                self.workspace_name = saved_name.clone();
-                self.sidebar_host.notify_workspace_name(saved_name);
-                match self.save_workspace_state() {
-                    Ok(()) => {
-                        let display = if name.is_empty() {
-                            "Workspace saved (name cleared)".to_string()
-                        } else {
-                            format!("Workspace saved as '{}'", name)
-                        };
-                        self.status_message = Some(display);
-                    }
-                    Err(err) => {
-                        self.status_message = Some(format!("Failed to save workspace: {}", err));
-                    }
-                }
-            }
+            SidebarCommand::SaveWorkspace(name) => self.handle_save_workspace_command(name),
             SidebarCommand::OpenFlowCanvas => {
                 let prev = self.focused.clone();
                 let was_sidebar = self.is_sidebar_focused(true);
                 self.open_flow_graph_canvas();
-                if was_sidebar {
-                    self.focused = prev;
-                }
+                if was_sidebar { self.focused = prev; }
             }
             SidebarCommand::OpenCustomFlowCanvas => {
                 let prev = self.focused.clone();
                 let was_sidebar = self.is_sidebar_focused(true);
                 self.open_custom_flow_canvas();
-                if was_sidebar {
-                    self.focused = prev;
-                }
+                if was_sidebar { self.focused = prev; }
             }
             SidebarCommand::OpenFlowGraph => self.open_flow_graph_canvas(),
             SidebarCommand::RefreshFlowGraph => self.refresh_flow_graph_canvas(false),
             SidebarCommand::ReloadFlowGraph => self.reload_flow_graph_canvas(),
             SidebarCommand::InspectExtensions(kind) => self.inspect_extensions(&kind),
             SidebarCommand::CloseFlowCanvas => self.close_flow_canvas(),
-            SidebarCommand::RunFlowPipeline => {
-                let prev = self.focused.clone();
-                let was_sidebar = self.is_sidebar_focused(false);
-                self.open_flow_canvas();
-                if self.flow_canvas_mode == super::types::FlowCanvasMode::Custom {
-                    let active_file = self.active_file.clone();
-                    let cmds = if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
-                        plugin.run_custom_flow_pipeline(active_file.as_deref())
-                    } else {
-                        Vec::new()
-                    };
-                    for c in cmds {
-                        self.apply_sidebar_command(c);
-                    }
-                } else {
-                    self.active_flow_canvas_mut().start_pipeline();
-                    self.status_message = Some(
-                        "Default DAG preview run started (open a Custom Flow to run commands)"
-                            .to_string(),
-                    );
-                }
-                if was_sidebar {
-                    self.focused = prev;
-                }
-            }
+            SidebarCommand::RunFlowPipeline => self.handle_run_flow_pipeline_command(),
             SidebarCommand::ScrollSidebar(delta) => {
-                let total = self.get_sidebar_total_lines(40);
-                let max_scroll = total.saturating_sub(1);
+                let max_scroll = self.get_sidebar_total_lines(40).saturating_sub(1);
                 self.scroll_sidebar(delta, max_scroll);
             }
             SidebarCommand::RunInTerminal(command) => self.run_command_in_terminal(&command),
         }
     }
 
-    /// Opens or reuses the terminal pane and executes `command` inside it.
-    pub fn run_command_in_terminal(&mut self, command: &str) {
-        self.flow_terminal_collapsed = false;
-        self.maximized_pane = None;
-
-        let mut leaf_ids = Vec::new();
-        collect_leaf_ids(&self.layout, &mut leaf_ids);
-        if !leaf_ids.contains(&SECONDARY_PANE_ID) {
-            let anchor = if leaf_ids.contains(&PRIMARY_PANE_ID) {
-                PRIMARY_PANE_ID
-            } else {
-                self.get_active_pane_id()
-            };
-            split_leaf(
-                &mut self.layout,
-                anchor,
-                SECONDARY_PANE_ID,
-                SplitDirection::Horizontal,
-            );
-        }
-
-        let is_alive = self
-            .panes
-            .get_mut(&SECONDARY_PANE_ID)
-            .is_some_and(|s| s.is_alive());
-        if !is_alive {
-            self.spawn_pane_session(SECONDARY_PANE_ID, "bash", None);
-        }
-
-        let line = format!("{}\r", command);
-        let write_err = self
-            .panes
-            .get_mut(&SECONDARY_PANE_ID)
-            .and_then(|s| s.write_bytes(line.as_bytes()).err())
-            .map(|e| e.to_string());
-
-        activate_tab(&mut self.layout, SECONDARY_PANE_ID);
-        self.focused = SECONDARY_PANE_ID.to_string();
-        self.status_message = Some(match write_err {
-            Some(err) => format!("Failed to run '{}': {}", command, err),
-            None => format!("Running: {}", command),
+    fn handle_save_workspace_command(&mut self, name: String) {
+        let saved_name = (!name.is_empty()).then(|| name.clone());
+        self.workspace_name = saved_name.clone();
+        self.sidebar_host.notify_workspace_name(saved_name);
+        self.status_message = Some(match self.save_workspace_state() {
+            Ok(()) if name.is_empty() => "Workspace saved (name cleared)".to_string(),
+            Ok(()) => format!("Workspace saved as '{}'", name),
+            Err(err) => format!("Failed to save workspace: {}", err),
         });
     }
 
-    /// Displays discovered subagents, skills, or `.mcp.json` servers in the status bar.
-    pub fn inspect_extensions(&mut self, kind: &str) {
-        let msg = match kind {
-            "agents" => {
-                let names: Vec<String> = crate::agents::list_agents(&self.cwd)
-                    .into_iter()
-                    .map(|a| format!("{} ({})", a.name, a.source))
-                    .collect();
-                format!("Subagents ({}): {}", names.len(), names.join(", "))
+    fn handle_run_flow_pipeline_command(&mut self) {
+        let prev = self.focused.clone();
+        let was_sidebar = self.is_sidebar_focused(false);
+        self.open_flow_canvas();
+        if self.flow_canvas_mode == super::types::FlowCanvasMode::Custom {
+            let active_file = self.active_file.clone();
+            let cmds = if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
+                plugin.run_custom_flow_pipeline(active_file.as_deref())
+            } else {
+                Vec::new()
+            };
+            for c in cmds {
+                self.apply_sidebar_command(c);
             }
-            "skills" => {
-                let skills = crate::agents::list_skills(&self.cwd);
-                if skills.is_empty() {
-                    "Skills (0): none found in .claude/skills/ or .agents/skills/".to_string()
-                } else {
-                    let names: Vec<&str> = skills.iter().map(|s| s.name.as_str()).collect();
-                    format!("Skills ({}): {}", names.len(), names.join(", "))
-                }
-            }
-            "mcp" => {
-                let mut names: Vec<String> = crate::mcp_config::load_mcp_servers(&self.cwd)
-                    .into_keys()
-                    .collect();
-                names.sort();
-                if names.is_empty() {
-                    "MCP (0): no servers in .mcp.json".to_string()
-                } else {
-                    format!("MCP (.mcp.json, {}): {}", names.len(), names.join(", "))
-                }
-            }
-            _ => return,
-        };
-        self.announce_polite(&msg);
-        self.status_message = Some(msg);
+        } else {
+            self.active_flow_canvas_mut().start_pipeline();
+            self.status_message = Some(
+                "Default DAG preview run started (open a Custom Flow to run commands)".to_string(),
+            );
+        }
+        if was_sidebar {
+            self.focused = prev;
+        }
     }
 }

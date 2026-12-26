@@ -4,7 +4,10 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
 use crate::hooks::{run_hook_event, HookContext, HookEvent};
 
@@ -40,10 +43,13 @@ pub fn load_mcp_servers(cwd: &Path) -> HashMap<String, McpServerSpec> {
         .unwrap_or_default()
 }
 
+const MCP_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
 struct StdioSession {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    stdout_rx: mpsc::Receiver<Result<String, String>>,
+    last_stderr: Arc<Mutex<String>>,
 }
 
 impl StdioSession {
@@ -54,12 +60,59 @@ impl StdioSession {
             .current_dir(cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("Failed to launch MCP '{}': {}", spec.command, e))?;
         let stdin = child.stdin.take().ok_or("MCP stdin unavailable")?;
-        let stdout = BufReader::new(child.stdout.take().ok_or("MCP stdout unavailable")?);
-        let mut session = Self { child, stdin, stdout };
+        let stdout = child.stdout.take().ok_or("MCP stdout unavailable")?;
+        let stderr = child.stderr.take();
+
+        let (stdout_tx, stdout_rx) = mpsc::channel();
+        thread::spawn(move || {
+            let mut reader = BufReader::new(stdout);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) => {
+                        let _ = stdout_tx.send(Err("MCP server closed stdout".to_string()));
+                        break;
+                    }
+                    Ok(_) => {
+                        if stdout_tx.send(Ok(line.clone())).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) => {
+                        let _ = stdout_tx.send(Err(format!("MCP read failed: {}", e)));
+                        break;
+                    }
+                }
+            }
+        });
+
+        let last_stderr = Arc::new(Mutex::new(String::new()));
+        if let Some(err_pipe) = stderr {
+            let stderr_sink = Arc::clone(&last_stderr);
+            thread::spawn(move || {
+                let reader = BufReader::new(err_pipe);
+                for line in reader.lines().map_while(Result::ok) {
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() {
+                        if let Ok(mut slot) = stderr_sink.lock() {
+                            *slot = trimmed.to_string();
+                        }
+                    }
+                }
+            });
+        }
+
+        let mut session = Self {
+            child,
+            stdin,
+            stdout_rx,
+            last_stderr,
+        };
         session.request(
             1,
             "initialize",
@@ -77,35 +130,46 @@ impl StdioSession {
         Ok(session)
     }
 
+    fn stderr_suffix(&self) -> String {
+        self.last_stderr
+            .lock()
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(|s| format!(" (stderr: {})", s))
+            .unwrap_or_default()
+    }
+
     fn send(&mut self, msg: &Value) -> Result<(), String> {
         let line = msg.to_string();
         self.stdin
             .write_all(line.as_bytes())
             .and_then(|_| self.stdin.write_all(b"\n"))
             .and_then(|_| self.stdin.flush())
-            .map_err(|e| format!("MCP write failed: {}", e))
+            .map_err(|e| format!("MCP write failed: {}{}", e, self.stderr_suffix()))
     }
 
     fn request(&mut self, id: u64, method: &str, params: Value) -> Result<Value, String> {
         self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))?;
-        let mut line = String::new();
         loop {
-            line.clear();
-            let n = self
-                .stdout
-                .read_line(&mut line)
-                .map_err(|e| format!("MCP read failed: {}", e))?;
-            if n == 0 {
-                return Err("MCP server closed stdout".to_string());
-            }
-            let Ok(val) = serde_json::from_str::<Value>(line.trim()) else {
+            let raw = self
+                .stdout_rx
+                .recv_timeout(MCP_REQUEST_TIMEOUT)
+                .map_err(|_| {
+                    format!(
+                        "MCP request '{}' timed out after {}s{}",
+                        method,
+                        MCP_REQUEST_TIMEOUT.as_secs(),
+                        self.stderr_suffix()
+                    )
+                })??;
+            let Ok(val) = serde_json::from_str::<Value>(raw.trim()) else {
                 continue;
             };
             if val.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
             if let Some(err) = val.get("error") {
-                return Err(format!("MCP error: {}", err));
+                return Err(format!("MCP error: {}{}", err, self.stderr_suffix()));
             }
             return Ok(val.get("result").cloned().unwrap_or(Value::Null));
         }
@@ -184,7 +248,7 @@ pub fn call_mcp_tool_with_hooks(
         json!({ "name": tool_name, "arguments": effective_args }),
     )?;
 
-    let _ = run_hook_event(
+    let post = run_hook_event(
         cwd,
         HookEvent::PostToolUse,
         &HookContext {
@@ -194,5 +258,10 @@ pub fn call_mcp_tool_with_hooks(
             ..Default::default()
         },
     );
+    if post.blocked {
+        return Err(post
+            .reason
+            .unwrap_or_else(|| "Blocked by PostToolUse hook".to_string()));
+    }
     Ok(result)
 }

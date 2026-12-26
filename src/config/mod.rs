@@ -1,3 +1,4 @@
+mod editor_types;
 pub mod loader;
 pub mod shortcuts;
 pub mod types;

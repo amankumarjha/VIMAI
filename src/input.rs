@@ -66,8 +66,8 @@ pub fn parse_key_combo(s: &str) -> Option<KeyCombo> {
                 return None;
             }
         }
-        c if c.len() == 1 => {
-            let ch = c.chars().next().unwrap();
+        c if c.chars().count() == 1 => {
+            let ch = c.chars().next()?;
             KeyCode::Char(ch)
         }
         _ => return None,

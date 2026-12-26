@@ -38,7 +38,7 @@ fn row_has_mode_indicator(line: &str, banner_prefixes: &[&str], statusline_token
         .next()
         .unwrap_or("")
         .trim();
-    statusline_tokens.iter().any(|tok| first_seg == *tok)
+    statusline_tokens.contains(&first_seg)
 }
 
 fn row_has_end_ruler(line: &str) -> bool {

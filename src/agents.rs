@@ -170,7 +170,8 @@ pub fn list_skills(cwd: &Path) -> Vec<SkillDef> {
     skills
 }
 
-/// Runs a subagent lifecycle wrapped in `SubagentStart` / `UserPromptSubmit` / `SubagentStop` hooks.
+/// Runs a subagent lifecycle wrapped in `SubagentStart` / `SubagentStop` hooks.
+/// Note: currently returns a structured stub output rather than invoking a live LLM or tool loop.
 pub fn run_subagent(cwd: &Path, agent_name: &str, prompt: &str) -> SubagentRunResult {
     let Some(agent) = list_agents(cwd).into_iter().find(|a| a.name == agent_name) else {
         return SubagentRunResult {

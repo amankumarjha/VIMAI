@@ -127,11 +127,10 @@ pub(super) fn render_in_box_flow_balls(
     canvas: &AgentFlowCanvas,
     grid: &mut [Vec<GridCell>],
     vp: RenderViewport,
-    theme: CanvasRenderTheme,
 ) {
     if card.is_expanded_loop() {
         for inner in &card.inner_cards {
-            render_in_box_flow_balls(inner, &card.inner_edges, canvas, grid, vp, theme);
+            render_in_box_flow_balls(inner, &card.inner_edges, canvas, grid, vp);
         }
     }
 

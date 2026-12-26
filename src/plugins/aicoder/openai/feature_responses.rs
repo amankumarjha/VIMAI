@@ -94,7 +94,7 @@ impl DummyOpenAiClient {
             2. Existing Coding Standards Compliance:\n\
             • [PASS] Idiomatic Rust conventions (clean error handling with Result/Option, no unwrap in library code).\n\
             • [PASS] Naming conventions, visibility specifiers (`pub`), and consistent module exports.\n\
-            • [PASS] Zero memory safety concerns (100% safe Rust, no unsafe blocks).\n\
+            • [PASS] Unsafe FFI is isolated to the Linux `inotify` wrapper (`src/shared/inotify.rs`).\n\
             • [PASS] Documentation integrity preserved; comments and public docstrings updated.\n\n\
             ✓ Status: Ask is completely fulfilled and complies 100% with existing codebase standards.",
             user_prompt, user_prompt

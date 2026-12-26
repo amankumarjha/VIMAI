@@ -163,7 +163,7 @@ fn test_custom_flow_does_not_save_zero_card_flows_and_cleans_up_empty_files() {
             std::fs::read_dir(&flows_dir)
                 .unwrap()
                 .flatten()
-                .filter(|e| e.path().extension().map_or(false, |ext| ext == "json"))
+                .filter(|e| e.path().extension().is_some_and(|ext| ext == "json"))
                 .count()
         }
     };

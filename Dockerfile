@@ -15,12 +15,10 @@ RUN apt-get update \
         procps \
         curl \
         less \
-        sudo \
         python3 \
-    && echo "ALL ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/nopasswd \
-    && chmod 0440 /etc/sudoers.d/nopasswd \
     && mkdir -p /tmp/vimai-home/.vimai \
     && chmod -R 777 /tmp/vimai-home \
+    # Symlink /home -> /var/home so host bind-mounts on Fedora/Silverblue/OSTree match container paths.
     && mkdir -p /var/home \
     && if [ -d /home ] && [ ! -L /home ]; then rm -rf /home && ln -s var/home /home; fi \
     && rm -rf /var/lib/apt/lists/*
@@ -76,7 +74,6 @@ RUN apt-get update \
         procps \
         curl \
         less \
-        sudo \
         python3 \
         nodejs \
         npm \
@@ -89,10 +86,9 @@ RUN apt-get update \
     fi \
     && groupadd --system vimai \
     && useradd --system --gid vimai --create-home --home-dir /var/home/vimai --shell /usr/sbin/nologin vimai \
-    && echo "ALL ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/nopasswd \
-    && chmod 0440 /etc/sudoers.d/nopasswd \
     && mkdir -p /tmp/vimai-home/.vimai \
     && chmod -R 777 /tmp/vimai-home \
+    # Symlink /home -> /var/home so host bind-mounts on Fedora/Silverblue/OSTree match container paths.
     && mkdir -p /var/home \
     && if [ -d /home ] && [ ! -L /home ]; then rm -rf /home && ln -s var/home /home; fi \
     && mkdir -p /workspace \

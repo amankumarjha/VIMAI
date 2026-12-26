@@ -141,26 +141,26 @@ docker compose -f docker-compose.dev.yml up
 | `make dev` / `make prod` | Runs `clean-prod` and `build`, then launches `vimai:prod` (`vimai-prod`) interactively with host networking, UID/GID mapping, optional `OPENAI_*` env vars, and workspace/home bind-mounts. |
 | `make dev-build` | Builds the dev image (`vimai-dev-env`, `--target dev`), which includes `cargo-watch`, Node.js/npm, `@fission-ai/openspec`, and `@playwright/mcp`. |
 | `make shell` | Depends on `dev-build`; opens an interactive `bash` shell inside `vimai-dev-env` with cached Cargo registry and target volumes (where you can run `cargo watch` manually if desired). |
-| `make test` | Runs `cargo test` inside `vimai-dev-env` with `--pids-limit=4096` (requires `make dev-build` first). |
-| `make check` | Runs `cargo check` inside `vimai-dev-env` using cached Cargo volumes (requires `make dev-build` first). |
+| `make test` | Depends on `dev-build`; runs `cargo test` inside `vimai-dev-env` with `--pids-limit=4096`. |
+| `make check` | Depends on `dev-build`; runs `cargo check` inside `vimai-dev-env` using cached Cargo volumes. |
 | `make clean-prod` | Removes any existing `vimai-prod` container. |
 | `make clean` | Runs `clean-prod` and prunes dangling container images. |
 
 ### Dockerfile Stages
 
 [Dockerfile](Dockerfile) has 4 stages:
-1. `base` (`rust:slim`): System build/runtime deps (`git`, `vim`, `procps`, `curl`, `less`, `sudo`, `python3`) and pre-cached Cargo dependencies.
+1. `base` (`rust:slim`): System build/runtime deps (`git`, `vim`, `procps`, `curl`, `less`, `python3`) and pre-cached Cargo dependencies.
 2. `dev`: Installs `cargo-watch`, `nodejs`, `npm`, `@fission-ai/openspec`, and `@playwright/mcp`, and defines a live-reload `CMD` watching `src`, `vimai.toml`, and `Cargo.toml`.
 3. `builder`: Copies `src/`, `tests/`, and `prompt.md` and builds the release binary.
 4. `prod` (`debian:trixie-slim`): Installs runtime tools (including `bash`, `util-linux`, `nodejs`, `npm`, `@fission-ai/openspec`, `@playwright/mcp`, and Chromium when `INSTALL_PLAYWRIGHT_BROWSERS=1`), copies the release binary to `/usr/local/bin/vimai`, copies `vimai.toml` and `prompt.md` into `/usr/local/share/vimai/`, `/etc/vimai/`, and `/tmp/vimai-home/.vimai/`, and runs `vimai` as system user `vimai`.
 
 ### Docker Compose Environments
 
-All four Compose files build from `Dockerfile` without specifying `target:` (so building via Compose targets the final `prod` stage) and use Podman-oriented settings (`userns_mode: keep-id`, `:z` volume suffix, `label=disable`):
-- `docker-compose.yml`: Image `vimai:dev`, container `vimai-dev`, `HOME=/tmp/vimai-home`, host networking.
+All four Compose files use Podman-oriented settings (`userns_mode: keep-id`, `:z` volume suffix, `label=disable`) and set `HOME=/tmp/vimai-home`:
+- `docker-compose.yml`: Targets `dev` stage (image `vimai:dev`, container `vimai-dev`, host networking, Cargo cache volumes, runs `cargo watch`).
 - `docker-compose.dev.yml`: Same as above plus `VIMAI_WORKSPACE_NAME`.
-- `docker-compose.uat.yml`: Image `vimai:uat`, container `vimai-uat`, plus `VIMAI_WORKSPACE_NAME` (omits `HOME=/tmp/vimai-home`).
-- `docker-compose.prod.yml`: Image `vimai:prod`, container `vimai-prod`, plus `VIMAI_WORKSPACE_NAME` (omits `HOME=/tmp/vimai-home`).
+- `docker-compose.uat.yml`: Targets `prod` stage (image `vimai:uat`, container `vimai-uat`, plus `VIMAI_WORKSPACE_NAME`).
+- `docker-compose.prod.yml`: Targets `prod` stage (image `vimai:prod`, container `vimai-prod`, plus `VIMAI_WORKSPACE_NAME`).
 
 ---
 
@@ -234,7 +234,7 @@ Provides prompt-driven coding sections and manages saved **Flow Canvas** workflo
   - **`4` — Add Missing Unit Tests**: Generates unit test suggestions using the `Unit Tests` prompt from `prompt.md`.
   - **`5` — Ask Copilot**: Opens multi-turn prompt input (`Enter` to submit, `Esc` to cancel; `i`/`a` starts editing when Ask is active).
 - Session controls: `c` or `Ctrl+l` clears multi-turn session history.
-- Hooks: Runs `UserPromptSubmit` (when async I/O is enabled; can block or inject `additionalContext`) and triggers configured `[hooks].post_prompt` plus `.claude/settings.json` `Stop` hooks afterward (when `post_prompt` is non-empty).
+- Hooks: Runs `UserPromptSubmit` (when async I/O is enabled; can block or inject `additionalContext`) and triggers configured `[hooks].post_prompt` plus `.claude/settings.json` `Stop` hooks afterward (on completion for async flows).
 - Prompt templates are loaded from `./prompt.md` ([prompt.md](prompt.md)) via `PromptBook` (falling back to a compile-time embedded copy).
 - The repository also contains `AddFeatureWorkflow` (`src/plugins/aicoder/add_feature/`), a 3-session / 4-stage pipeline matching the stages in `prompt.md`.
 
@@ -258,9 +258,9 @@ Central launcher exposing 29 commands:
 - Rename File, Rename Folder, New File, New Folder, Delete, Restore Deleted
 - Save Workspace (prompts for workspace name)
 - Accessibility Help & WCAG Guide (`F1`), Toggle Accessibility Mode, Toggle High Contrast (WCAG AAA), Toggle Screen Reader Mode
-- Open Flow (Parallel & Sequential DAG) *(opens `FlowGraph` mode, loading or generating `flowgraph/graph.json`)*
+- Open Flow Graph / DAG *(loads or generates `flowgraph/graph.json` and opens `FlowGraph` mode)*
 - One-click terminal launchers: OpenSpec (`Init`, `List`, `Validate`), Playwright MCP (`Start`, also configured in `.mcp.json`), and Ponytail (`Install` skill via `npx`)
-- Flow Graph: `Open Canvas`, `Rebuild`, and `Serve HTML` (`flowgraph/graph.json` + standalone `flowgraph/index.html`, auto-updated via `[hooks].post_prompt = ["builtin:flowgraph"]` after every AI Coder prompt)
+- Flow Graph: `Open Canvas`, `Rebuild`, and `Serve HTML` (`127.0.0.1:8765`, serving `flowgraph/graph.json` + standalone `flowgraph/index.html`, auto-updated via `[hooks].post_prompt = ["builtin:flowgraph"]` after AI Coder prompts)
 - Claude-compatible extensions: `Agents: List` (built-in + `.claude/agents/*.md`), `Skills: List` (`.claude/skills/` & `.agents/skills/`), and `MCP: List Servers` (`.mcp.json`), displayed in the status bar
 
 ---
@@ -324,8 +324,8 @@ Implemented in [src/flowgraph/mod.rs](src/flowgraph/mod.rs) and [src/flowgraph/h
 ## Claude-Compatible Extensions
 
 - **Agents & Skills** ([src/agents.rs](src/agents.rs)): Discovers built-in agents (`explore`, `reviewer`, `tester`) plus custom frontmatter markdown definitions under `.claude/agents/*.md` (repo includes [.claude/agents/reviewer.md](.claude/agents/reviewer.md)), and skills under `.claude/skills/*/SKILL.md` and `.agents/skills/*/SKILL.md`. `run_subagent` wraps execution in `SubagentStart` / `SubagentStop` hooks (currently formats a structured stub output rather than calling an LLM).
-- **Hooks** ([src/hooks.rs](src/hooks.rs)): Loads `.claude/settings.json` and `.claude/settings.local.json` for `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`, and `SubagentStop`. Supports `builtin:flowgraph`, regex/pipe `matcher` filters, exit code `2` or JSON deny/block responses, `updatedInput`, and `additionalContext`. The repo's [.claude/settings.json](.claude/settings.json) runs `vimai --flowgraph 2>/dev/null || true` on `PostToolUse` (`Edit|Write|MultiEdit`) and `Stop`.
-- **MCP Client** ([src/mcp_config.rs](src/mcp_config.rs), [.mcp.json](.mcp.json)): Reads `mcpServers` from `.mcp.json` and provides stdio JSON-RPC helpers (`list_mcp_tools`, `call_mcp_tool_with_hooks` wrapped in `PreToolUse`/`PostToolUse` hooks). The shipped `.mcp.json` configures `@playwright/mcp@latest --headless`.
+- **Hooks** ([src/hooks.rs](src/hooks.rs), [src/hooks/runner.rs](src/hooks/runner.rs)): Loads `.claude/settings.json` and `.claude/settings.local.json` for `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`, and `SubagentStop`. Supports `builtin:flowgraph`, regex/pipe `matcher` filters, exit code `2` or JSON deny/block responses, `updatedInput`, and `additionalContext`. The repo's [.claude/settings.json](.claude/settings.json) invokes `vimai --flowgraph` (falling back to `./target/release/vimai` or `./target/debug/vimai`) on `PostToolUse` (`Edit|Write|MultiEdit`) and `Stop`.
+- **MCP Client** ([src/mcp_config.rs](src/mcp_config.rs), [.mcp.json](.mcp.json)): Reads `mcpServers` from `.mcp.json` and provides stdio JSON-RPC helpers with a 30s request timeout (`list_mcp_tools`, `call_mcp_tool_with_hooks` wrapped in `PreToolUse`/`PostToolUse` hooks). The shipped `.mcp.json` configures `@playwright/mcp@latest --headless`.
 
 ---
 
@@ -371,7 +371,7 @@ Starting from `Config::default()`, TOML tables are **deep-merged** (`merge_toml_
 3. Workspace `vimai.toml` (if it exists)
 
 ### Environment Variable Interpolation
-`ConfigManager::load_env_bindings` reads `env.dev`, `.env`, and `.vimai/.env` in the workspace directory (with process environment variables as fallback) and expands placeholders in `commands.pane2_right_top` and `explorer.ai_commit.model` (plus `${base_shortcut}` across shortcut lists):
+`ConfigManager::load_env_bindings` reads `env.dev`, `.env`, and `.vimai/.env` in the workspace directory (with process environment variables as fallback) and expands placeholders in `commands.pane1_left`, `commands.pane2_right_top`, `commands.pane3_right_bottom`, and `explorer.ai_commit.model` (plus `${base_shortcut}` across shortcut lists):
 - `${env:VAR_NAME:-fallback_value}`
 - `{{VAR_NAME}}`
 - `${VAR_NAME}`
@@ -504,7 +504,7 @@ VIMAI/
 │   ├── main.rs                 # CLI flags (--flowgraph, a11y, etc.), PID guard, git defaults, TUI loop
 │   ├── lib.rs                  # Public module exports
 │   ├── agents.rs               # Built-in + .claude/agents/*.md subagents & skill discovery
-│   ├── hooks.rs                # .claude/settings.json & [hooks].post_prompt runner
+│   ├── hooks.rs                # .claude/settings.json & [hooks].post_prompt runner (with hooks/runner.rs)
 │   ├── mcp_config.rs           # .mcp.json stdio MCP client with Pre/PostToolUse hooks
 │   ├── input.rs                # Key combo/chord parser & PTY byte translation
 │   ├── pid.rs                  # Single-instance PID file management
@@ -524,7 +524,7 @@ VIMAI/
 │   │
 │   ├── config/                 # loader (deep-merge + env expansion), shortcuts, types
 │   ├── flow_canvas/            # card/, edge.rs, engine/, loop_container/, render/
-│   ├── flowgraph/              # mod.rs (static analyzer), html.rs (standalone viewer)
+│   ├── flowgraph/              # mod.rs, parser.rs, imports.rs, canvas.rs, html.rs
 │   ├── layout/                 # Binary split tree, rects, tab groups, types
 │   ├── shared/                 # click, fs_walk, git_ops, inotify, prompt_cursor, text_input
 │   ├── ui/                     # contrast, icons, layout_helpers, terminal, text, theme

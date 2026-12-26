@@ -1,13 +1,13 @@
-use regex::Regex;
+mod runner;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::thread;
-use std::time::{Duration, Instant};
+
+use runner::{apply_hook_json, matcher_matches, run_single_command};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HookEvent {
@@ -113,106 +113,6 @@ pub fn load_claude_hooks(cwd: &Path, event: HookEvent) -> Vec<HookMatcherGroup> 
     groups
 }
 
-fn matcher_matches(matcher: Option<&str>, target: Option<&str>) -> bool {
-    let Some(pattern) = matcher.map(str::trim).filter(|s| !s.is_empty() && *s != "*") else {
-        return true;
-    };
-    let Some(subject) = target else {
-        return true;
-    };
-    Regex::new(pattern)
-        .map(|re| re.is_match(subject))
-        .unwrap_or_else(|_| pattern.split('|').any(|p| p.trim() == subject))
-}
-
-fn run_single_command(
-    cwd: &Path,
-    cmd_str: &str,
-    event_name: &str,
-    payload: &Value,
-    timeout_secs: u64,
-) -> Result<(i32, String, String), String> {
-    let mut cmd = Command::new("sh");
-    cmd.arg("-c")
-        .arg(cmd_str)
-        .current_dir(cwd)
-        .env("CLAUDE_PROJECT_DIR", cwd)
-        .env("VIMAI_HOOK_EVENT", event_name)
-        .env("VIMAI_WORKSPACE", cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if let Some(prompt) = payload.get("prompt").and_then(Value::as_str) {
-        cmd.env("VIMAI_PROMPT", prompt);
-    }
-
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("hook '{}': {}", cmd_str, e))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        let bytes = serde_json::to_vec(payload).unwrap_or_default();
-        let _ = stdin.write_all(&bytes);
-    }
-
-    let deadline = Instant::now() + Duration::from_secs(timeout_secs.clamp(1, 300));
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => {
-                let out = child
-                    .wait_with_output()
-                    .map_err(|e| format!("hook '{}': {}", cmd_str, e))?;
-                return Ok((
-                    out.status.code().unwrap_or(-1),
-                    String::from_utf8_lossy(&out.stdout).trim().to_string(),
-                    String::from_utf8_lossy(&out.stderr).trim().to_string(),
-                ));
-            }
-            Ok(None) if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!("hook '{}' timed out after {}s", cmd_str, timeout_secs));
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(10)),
-            Err(err) => return Err(format!("hook '{}': {}", cmd_str, err)),
-        }
-    }
-}
-
-fn apply_hook_json(stdout: &str, outcome: &mut HookOutcome) {
-    let Ok(val) = serde_json::from_str::<Value>(stdout) else {
-        return;
-    };
-    if val.get("continue").and_then(Value::as_bool) == Some(false) {
-        outcome.blocked = true;
-        outcome.reason = val
-            .get("stopReason")
-            .or_else(|| val.get("reason"))
-            .and_then(Value::as_str)
-            .map(str::to_string);
-    }
-    if val.get("decision").and_then(Value::as_str) == Some("block") {
-        outcome.blocked = true;
-        outcome.reason = val.get("reason").and_then(Value::as_str).map(str::to_string);
-    }
-    if let Some(specific) = val.get("hookSpecificOutput") {
-        if specific.get("permissionDecision").and_then(Value::as_str) == Some("deny") {
-            outcome.blocked = true;
-            outcome.reason = specific
-                .get("permissionDecisionReason")
-                .and_then(Value::as_str)
-                .map(str::to_string);
-        }
-        if let Some(updated) = specific.get("updatedInput") {
-            outcome.updated_input = Some(updated.clone());
-        }
-        if let Some(ctx) = specific.get("additionalContext").and_then(Value::as_str) {
-            if !ctx.trim().is_empty() {
-                outcome.additional_context = Some(ctx.to_string());
-            }
-        }
-    }
-}
-
 /// Runs all matching `.claude/settings.json` hooks for `event` synchronously.
 /// Exit code `2` or JSON `deny`/`block` stops execution; `updatedInput` rewrites tool inputs.
 pub fn run_hook_event(cwd: &Path, event: HookEvent, ctx: &HookContext) -> HookOutcome {
@@ -250,7 +150,13 @@ pub fn run_hook_event(cwd: &Path, event: HookEvent, ctx: &HookContext) -> HookOu
                 "tool_response": ctx.tool_response,
                 "agent_name": ctx.agent_name,
             });
-            match run_single_command(cwd, cmd_str, event.as_str(), &payload, hook.timeout.unwrap_or(30)) {
+            match run_single_command(
+                cwd,
+                cmd_str,
+                event.as_str(),
+                &payload,
+                hook.timeout.unwrap_or(30),
+            ) {
                 Ok((code, stdout, stderr)) => {
                     if !stdout.is_empty() {
                         apply_hook_json(&stdout, &mut outcome);

@@ -6,6 +6,7 @@ use super::super::engine::ZoomLevel;
 use super::graph::topological_order_for;
 use super::scaling::{place_card_at, LayoutSpacing};
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn layout_cards_grid_indices(
     cards: &mut [FlowCard],
     indices: &[usize],

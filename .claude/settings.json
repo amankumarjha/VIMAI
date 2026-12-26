@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "vimai --flowgraph 2>/dev/null || true",
+            "command": "if command -v vimai >/dev/null 2>&1; then vimai --flowgraph 2>/dev/null || true; elif [ -x ./target/release/vimai ]; then ./target/release/vimai --flowgraph 2>/dev/null || true; elif [ -x ./target/debug/vimai ]; then ./target/debug/vimai --flowgraph 2>/dev/null || true; fi",
             "timeout": 30
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "vimai --flowgraph 2>/dev/null || true",
+            "command": "if command -v vimai >/dev/null 2>&1; then vimai --flowgraph 2>/dev/null || true; elif [ -x ./target/release/vimai ]; then ./target/release/vimai --flowgraph 2>/dev/null || true; elif [ -x ./target/debug/vimai ]; then ./target/debug/vimai --flowgraph 2>/dev/null || true; fi",
             "timeout": 30
           }
         ]

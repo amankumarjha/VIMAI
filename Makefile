@@ -77,10 +77,12 @@ dev: clean-prod build
 prod: dev
 
 # ── Run tests inside container ────────────────────────────────────────────────
-test:
+test: dev-build
 	$(RUNTIME) run --rm \
 		$(USERNS_FLAG) \
 		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
+		-e HOME=/tmp/vimai-home \
 		--pids-limit=4096 \
 		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
 		-v vimai-cargo-cache:/usr/local/cargo/registry \
@@ -89,10 +91,12 @@ test:
 		$(DEV_IMAGE) cargo test
 
 # ── Check (fast compile check) inside container ───────────────────────────────
-check:
+check: dev-build
 	$(RUNTIME) run --rm \
 		$(USERNS_FLAG) \
 		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
+		-e HOME=/tmp/vimai-home \
 		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
 		-v vimai-cargo-cache:/usr/local/cargo/registry \
 		-v vimai-target-cache:$(CURDIR)/target \

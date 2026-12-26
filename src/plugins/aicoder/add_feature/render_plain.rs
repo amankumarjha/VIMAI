@@ -11,7 +11,7 @@ pub fn render_lines(
     target_name: Option<&str>,
     cursor: usize,
 ) -> Vec<String> {
-    let sep = "─".repeat(max_w.min(50).max(10));
+    let sep = "─".repeat(max_w.clamp(10, 50));
     let mut lines = Vec::new();
     let tick = animation_tick();
 
@@ -71,7 +71,7 @@ pub fn render_lines(
         let islands = ProcessIsland::all();
         for (i, island) in islands.iter().enumerate() {
             let is_selected = wf.selected_island == i;
-            let is_done = wf.is_completed || wf.current_stage.map_or(false, |s| s > i);
+            let is_done = wf.is_completed || wf.current_stage.is_some_and(|s| s > i);
             let is_active = wf.current_stage == Some(i);
 
             let status_badge = if is_done {

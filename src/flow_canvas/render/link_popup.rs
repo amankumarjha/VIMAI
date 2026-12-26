@@ -43,9 +43,9 @@ pub(super) fn render_link_popup(
         .fg(if theme.hc { Color::Yellow } else { Color::Cyan })
         .add_modifier(Modifier::BOLD);
 
-    for gy in py..(py + ph) {
-        for gx in px..(px + pw) {
-            grid[gy][gx] = GridCell { ch: ' ', style: bg };
+    for row in grid.iter_mut().skip(py).take(ph) {
+        for cell in row.iter_mut().skip(px).take(pw) {
+            *cell = GridCell { ch: ' ', style: bg };
         }
     }
 
@@ -62,9 +62,9 @@ pub(super) fn render_link_popup(
         grid[py][gx] = GridCell { ch: hch, style: border_style };
         grid[py + ph - 1][gx] = GridCell { ch: hch, style: border_style };
     }
-    for gy in (py + 1)..(py + ph - 1) {
-        grid[gy][px] = GridCell { ch: vch, style: border_style };
-        grid[gy][px + pw - 1] = GridCell { ch: vch, style: border_style };
+    for row in grid.iter_mut().skip(py + 1).take(ph.saturating_sub(2)) {
+        row[px] = GridCell { ch: vch, style: border_style };
+        row[px + pw - 1] = GridCell { ch: vch, style: border_style };
     }
 
     let link_title = match (selecting_session, theme.roles) {
@@ -130,8 +130,8 @@ pub(super) fn render_link_popup(
             }
             let is_sel = idx == canvas.link_session_index;
             let row_style = popup_row_style(is_sel, theme, bg);
-            for gx in (px + 1)..(px + pw - 1) {
-                grid[gy][gx] = GridCell { ch: ' ', style: row_style };
+            for cell in grid[gy].iter_mut().skip(px + 1).take(pw.saturating_sub(2)) {
+                *cell = GridCell { ch: ' ', style: row_style };
             }
             let marker = if is_sel { "▶ " } else { "  " };
             stamp_grid(grid, px + 2, gy, &format!("{}{}", marker, opt_label), row_style, px + pw - 1);
@@ -182,8 +182,8 @@ pub(super) fn render_link_popup(
             let gy = list_start_y + row_offset;
             let is_sel = idx == canvas.link_selected_index;
             let row_style = popup_row_style(is_sel, theme, bg);
-            for gx in (px + 1)..(px + pw - 1) {
-                grid[gy][gx] = GridCell { ch: ' ', style: row_style };
+            for cell in grid[gy].iter_mut().skip(px + 1).take(pw.saturating_sub(2)) {
+                *cell = GridCell { ch: ' ', style: row_style };
             }
             let marker = if is_sel { "▶ " } else { "  " };
             let kind_badge = canvas

@@ -92,9 +92,7 @@ impl VimaiApp {
         if (sep_y as usize) < h {
             let sep_style = Style::default().fg(theme.fg_border);
             let sep_ch = theme.separator_char();
-            for cell in &mut grid[sep_y as usize] {
-                *cell = GridCell { ch: sep_ch, style: sep_style };
-            }
+            grid[sep_y as usize].fill(GridCell { ch: sep_ch, style: sep_style });
         }
 
         (grid_to_lines(grid), bar_height)
