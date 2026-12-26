@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use super::types::{LivePoliteness, VimaiApp, PRIMARY_PANE_ID, SECONDARY_PANE_ID};
 
 impl VimaiApp {
@@ -111,17 +109,30 @@ impl VimaiApp {
                 log.drain(0..excess);
             }
         }
-        if politeness == LivePoliteness::Assertive && self.config.accessibility.audio_alerts {
-            print!("\x07");
-        }
-        if self.config.accessibility.status_announcements {
-            let safe_msg = crate::ui::sanitize_osc_text(message);
-            if !safe_msg.is_empty() {
-                print!("\x1b]9;VIMAI: {}\x07", safe_msg);
-                print!("\x1b]777;notify;VIMAI;{}\x07", safe_msg);
+        if let Ok(mut alerts) = self.pending_terminal_alerts.try_borrow_mut() {
+            if politeness == LivePoliteness::Assertive && self.config.accessibility.audio_alerts {
+                alerts.push("\x07".to_string());
+            }
+            if self.config.accessibility.status_announcements {
+                let safe_msg = crate::ui::sanitize_osc_text(message);
+                if !safe_msg.is_empty() {
+                    alerts.push(format!("\x1b]9;VIMAI: {}\x07", safe_msg));
+                    alerts.push(format!("\x1b]777;notify;VIMAI;{}\x07", safe_msg));
+                }
+            }
+            if alerts.len() > 64 {
+                let excess = alerts.len() - 64;
+                alerts.drain(0..excess);
             }
         }
-        let _ = std::io::stdout().flush();
+    }
+
+    /// Drains queued bell/OSC terminal notifications so the event loop can flush them outside frame draws.
+    pub fn drain_terminal_alerts(&self) -> Vec<String> {
+        self.pending_terminal_alerts
+            .try_borrow_mut()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default()
     }
 
     pub fn is_live_region_visible(&self, total_height: u16) -> bool {

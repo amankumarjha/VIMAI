@@ -95,24 +95,32 @@ impl VimaiApp {
         self.next_pane_id = 4;
         self.maximized_pane = None;
         self.sidebar_collapsed = false;
-        self.layout = LayoutNode::Split {
-            direction: SplitDirection::Horizontal,
-            ratio: DEFAULT_SPLIT_RATIO,
-            first: Box::new(LayoutNode::TabGroup {
+        let include_secondary = !self.config.commands.pane3_right_bottom.trim().is_empty();
+        self.layout = if include_secondary {
+            LayoutNode::Split {
+                direction: SplitDirection::Horizontal,
+                ratio: DEFAULT_SPLIT_RATIO,
+                first: Box::new(LayoutNode::TabGroup {
+                    active: 0,
+                    panes: vec![PRIMARY_PANE_ID],
+                }),
+                second: Box::new(LayoutNode::TabGroup {
+                    active: 0,
+                    panes: vec![SECONDARY_PANE_ID],
+                }),
+            }
+        } else {
+            LayoutNode::TabGroup {
                 active: 0,
                 panes: vec![PRIMARY_PANE_ID],
-            }),
-            second: Box::new(LayoutNode::TabGroup {
-                active: 0,
-                panes: vec![SECONDARY_PANE_ID],
-            }),
+            }
         };
 
         let to_remove: Vec<u32> = self
             .panes
             .keys()
             .copied()
-            .filter(|&id| id != PRIMARY_PANE_ID && id != SECONDARY_PANE_ID)
+            .filter(|&id| id != PRIMARY_PANE_ID && (!include_secondary || id != SECONDARY_PANE_ID))
             .collect();
         for id in to_remove {
             if let Some(mut s) = self.panes.remove(&id) {
@@ -123,13 +131,13 @@ impl VimaiApp {
         if !self.panes.contains_key(&PRIMARY_PANE_ID) {
             self.spawn_pane_session(PRIMARY_PANE_ID, "vim", None);
         }
-        if !self.panes.contains_key(&SECONDARY_PANE_ID) {
-            self.spawn_pane_session(SECONDARY_PANE_ID, "bash", None);
+        if include_secondary && !self.panes.contains_key(&SECONDARY_PANE_ID) {
+            self.spawn_pane_session(SECONDARY_PANE_ID, &self.config.commands.pane3_right_bottom.clone(), None);
         }
 
         if self.focused != "sidebarNav"
             && self.focused != "sidebar"
-            && self.focused != SECONDARY_PANE_ID.to_string()
+            && !(include_secondary && self.focused == SECONDARY_PANE_ID.to_string())
         {
             self.focused = PRIMARY_PANE_ID.to_string();
         }

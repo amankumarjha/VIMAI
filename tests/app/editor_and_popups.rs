@@ -496,6 +496,11 @@ fn persisted_workspace_roots_restore_into_plugins_on_startup() {
     let dir1 = tempdir().unwrap();
     let dir2 = tempdir().unwrap();
     std::fs::write(dir2.path().join("restored.rs"), "fn restored() {}\n").unwrap();
+    std::fs::write(
+        dir1.path().join("vimai.toml"),
+        "[state]\nload_state_file = true\n",
+    )
+    .unwrap();
 
     let state = PersistedState {
         workspace_roots: vec![dir1.path().to_path_buf(), dir2.path().to_path_buf()],
@@ -633,4 +638,84 @@ fn confirm_rename_popup_renames_folder() {
     assert!(!folder_path.exists());
     assert!(dir.path().join("new_folder").is_dir());
     assert!(!app.rename_popup.is_visible);
+}
+
+#[test]
+fn load_state_file_false_ignores_persisted_state() {
+    let dir1 = tempdir().unwrap();
+    let dir2 = tempdir().unwrap();
+    save_state(
+        dir1.path(),
+        &PersistedState {
+            workspace_roots: vec![dir1.path().to_path_buf(), dir2.path().to_path_buf()],
+            workspace_name: Some("IgnoredWS".to_string()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let app = VimaiApp::new(dir1.path()).unwrap();
+    assert_eq!(app.workspace_roots, vec![dir1.path().to_path_buf()]);
+    assert_eq!(app.workspace_name, None);
+}
+
+#[test]
+fn empty_pane3_right_bottom_disables_secondary_pane() {
+    let dir = tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("vimai.toml"),
+        "[commands]\npane3_right_bottom = \"\"\n",
+    )
+    .unwrap();
+    let app = VimaiApp::new(dir.path()).unwrap();
+    assert!(app.panes.contains_key(&PRIMARY_PANE_ID));
+    assert!(!app.panes.contains_key(&vimai::app::SECONDARY_PANE_ID));
+}
+
+#[test]
+fn escape_vim_fname_escapes_special_chars_and_strips_controls() {
+    assert_eq!(
+        VimaiApp::escape_vim_fname("my dir/file%#1|a$b\"c'd`e;f!\r\n"),
+        "my\\ dir/file\\%\\#1\\|a\\$b\\\"c\\'d\\`e\\;f\\!"
+    );
+    assert_eq!(VimaiApp::escape_vim_fname("-weird.txt"), "./-weird.txt");
+    assert_eq!(VimaiApp::escape_vim_fname("+plus.txt"), "./+plus.txt");
+}
+
+#[test]
+fn vim_screen_probes_avoid_false_positives_on_code_text() {
+    let dir = tempdir().unwrap();
+    let mut app = VimaiApp::new(dir.path()).unwrap();
+    let session = app.panes.get_mut(&PRIMARY_PANE_ID).unwrap();
+    session.resize(10, 80).unwrap();
+
+    // Code lines containing Bottom/Allow/vec![+]/-- INSERT mid-line must not trigger probes.
+    let screen_data = "\x1b[2J\x1b[8;1H// Bottom Allow vec![+] -- INSERT comment\x1b[9;1Hplain line\x1b[10;1H\x1b[5;1H";
+    session.process_output(screen_data.as_bytes());
+    assert!(!VimaiApp::is_editor_insert_mode(session));
+    assert!(!VimaiApp::is_session_buffer_modified(session));
+    assert!(!VimaiApp::is_editor_on_last_line(session));
+
+    // Real statusline/ruler/mode banners still trigger properly.
+    let real_status = "\x1b[2J\x1b[9;1Hfile.rs [+] │ 100% │ Bot\x1b[10;1H-- INSERT --\x1b[8;1H";
+    session.process_output(real_status.as_bytes());
+    assert!(VimaiApp::is_editor_insert_mode(session));
+    assert!(VimaiApp::is_session_buffer_modified(session));
+    assert!(VimaiApp::is_editor_on_last_line(session));
+
+    // Lualine-style leading mode segment also works.
+    let lualine = "\x1b[2J\x1b[10;1HINSERT │ file.rs │ 50%\x1b[5;1H";
+    session.process_output(lualine.as_bytes());
+    assert!(VimaiApp::is_editor_insert_mode(session));
+}
+
+#[test]
+fn announce_queues_osc_alerts_instead_of_printing_immediately() {
+    let dir = tempdir().unwrap();
+    let app = VimaiApp::new(dir.path()).unwrap();
+    app.announce_error("Boom");
+    let alerts = app.drain_terminal_alerts();
+    assert!(alerts.iter().any(|s| s == "\x07"));
+    assert!(alerts.iter().any(|s| s.starts_with("\x1b]9;VIMAI: ")));
+    assert!(alerts.iter().any(|s| s.starts_with("\x1b]777;notify;VIMAI;")));
+    assert!(app.drain_terminal_alerts().is_empty());
 }

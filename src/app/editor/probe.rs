@@ -12,6 +12,48 @@ fn screen_row_text(screen: &vt100::Screen, row: u16, cols: usize) -> String {
     line
 }
 
+fn is_statusline_separator(ch: char) -> bool {
+    matches!(ch, '│' | '|' | '┃' | '' | '' | '' | '' | '' | '')
+}
+
+fn looks_like_statusline(line: &str) -> bool {
+    line.chars().any(is_statusline_separator)
+        || line.contains('%')
+        || line
+            .split(|c: char| c.is_whitespace() || is_statusline_separator(c))
+            .any(|tok| matches!(tok, "Top" | "Bot" | "All"))
+}
+
+fn row_has_mode_indicator(line: &str, banner_prefixes: &[&str], statusline_tokens: &[&str]) -> bool {
+    let upper = line.trim_start().to_uppercase();
+    if banner_prefixes.iter().any(|p| upper.starts_with(p)) {
+        return true;
+    }
+    if !looks_like_statusline(line) {
+        return false;
+    }
+    // Check leading segment of a statusline (e.g. lualine/airline `INSERT │ ...`).
+    let first_seg = upper
+        .split(is_statusline_separator)
+        .next()
+        .unwrap_or("")
+        .trim();
+    statusline_tokens.iter().any(|tok| first_seg == *tok)
+}
+
+fn row_has_end_ruler(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    trimmed
+        .split(|c: char| c.is_whitespace() || is_statusline_separator(c))
+        .rev()
+        .filter(|tok| !tok.is_empty())
+        .take(3)
+        .any(|tok| matches!(tok, "Bot" | "All" | "100%"))
+}
+
 impl VimaiApp {
     pub fn is_session_editor(session: &PaneSession) -> bool {
         if !session.is_alive_ref() {
@@ -46,8 +88,14 @@ impl VimaiApp {
 
         let screen = session.terminal.screen();
         let check_start = rows.saturating_sub(2);
-        (check_start..rows)
-            .any(|r| screen_row_text(screen, r as u16, cols).to_uppercase().contains("-- INSERT"))
+        (check_start..rows).any(|r| {
+            let line = screen_row_text(screen, r as u16, cols);
+            row_has_mode_indicator(
+                &line,
+                &["-- INSERT", "-- (INSERT)"],
+                &["INSERT", "INSERT PASTE"],
+            )
+        })
     }
 
     pub fn desired_cursor_style(&self) -> Option<crossterm::cursor::SetCursorStyle> {
@@ -77,15 +125,33 @@ impl VimaiApp {
         let screen = session.terminal.screen();
         let check_start = rows.saturating_sub(2);
         for r in check_start..rows {
-            let upper = screen_row_text(screen, r as u16, cols).to_uppercase();
-            if upper.contains("-- INSERT")
-                || upper.contains("-- VISUAL")
-                || upper.contains("-- REPLACE")
-                || upper.contains("-- SELECT")
-                || upper.contains("-- TERMINAL")
-                || upper.contains("RECORDING @")
-                || upper.contains("PRESS ENTER")
-            {
+            let line = screen_row_text(screen, r as u16, cols);
+            if row_has_mode_indicator(
+                &line,
+                &[
+                    "-- INSERT",
+                    "-- (INSERT)",
+                    "-- VISUAL",
+                    "-- REPLACE",
+                    "-- SELECT",
+                    "-- TERMINAL",
+                    "RECORDING @",
+                    "PRESS ENTER",
+                    "PRESS ANY KEY",
+                ],
+                &[
+                    "INSERT",
+                    "INSERT PASTE",
+                    "VISUAL",
+                    "V-LINE",
+                    "V-BLOCK",
+                    "REPLACE",
+                    "SELECT",
+                    "S-LINE",
+                    "S-BLOCK",
+                    "TERMINAL",
+                ],
+            ) {
                 return false;
             }
         }
@@ -111,27 +177,15 @@ impl VimaiApp {
             return true;
         }
 
-        let is_bot_line = |line: &str| -> bool {
-            let t = line.trim();
-            t.ends_with("Bot")
-                || t.ends_with("All")
-                || t.ends_with("100%")
-                || line.contains(" Bot ")
-                || line.contains(" All ")
-                || line.contains(" 100% ")
-                || line.contains("Bot")
-                || line.contains("All")
-        };
-
         let last_row = screen_row_text(screen, (rows - 1) as u16, cols);
         let second_last_row = screen_row_text(screen, (rows - 2) as u16, cols);
         if cursor_y >= rows.saturating_sub(3)
-            && (is_bot_line(&last_row) || is_bot_line(&second_last_row))
+            && (row_has_end_ruler(&last_row) || row_has_end_ruler(&second_last_row))
         {
             return true;
         }
 
-        cursor_y + 1 < rows && is_bot_line(&screen_row_text(screen, (cursor_y + 1) as u16, cols))
+        cursor_y + 1 < rows && row_has_end_ruler(&screen_row_text(screen, (cursor_y + 1) as u16, cols))
     }
 
     pub fn is_editor_at_line_start(session: &PaneSession) -> bool {

@@ -19,6 +19,40 @@ pub use runner::{
     evaluate_condition_truthiness, execute_file_or_command, execute_terminal_command,
 };
 
+pub struct FlowExecutionOutcome {
+    pub flow_filename: Option<String>,
+    pub cards: Vec<crate::flow_canvas::card::FlowCard>,
+    pub edges: Vec<crate::flow_canvas::edge::FlowEdge>,
+    pub last_result: String,
+}
+
+/// Runs a cloned custom-flow graph off the UI thread and returns the completed state snapshot.
+pub fn execute_graph_snapshot(
+    flow_filename: Option<String>,
+    mut cards: Vec<crate::flow_canvas::card::FlowCard>,
+    mut edges: Vec<crate::flow_canvas::edge::FlowEdge>,
+    cwd: Option<PathBuf>,
+    openai: DummyOpenAiClient,
+    file_path: Option<PathBuf>,
+) -> FlowExecutionOutcome {
+    let mut card_sessions: HashMap<String, Vec<ChatMessage>> = HashMap::new();
+    let last_result = execute_graph(
+        &mut cards,
+        &mut edges,
+        cwd.as_deref(),
+        &openai,
+        file_path.as_deref(),
+        &[],
+        &mut card_sessions,
+    );
+    FlowExecutionOutcome {
+        flow_filename,
+        cards,
+        edges,
+        last_result,
+    }
+}
+
 pub type CustomFlowWorkflow = AddFlowWorkflow;
 
 #[derive(Debug, Clone)]

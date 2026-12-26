@@ -548,3 +548,106 @@ fn git_plugin_shows_single_folder_header_and_relative_entry_paths() {
     assert!(plain[0].contains("Branch:"));
     assert!(plain.iter().any(|l| l.contains("src/nested/mod.rs")));
 }
+
+#[test]
+fn resolve_ai_commit_endpoint_honors_timeout_and_thinking_model() {
+    use vimai::config::AiCommitConfig;
+    use vimai::plugins::git::{generate_ai_commit_message, resolve_ai_commit_endpoint};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut data = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let mut content_len = None;
+            let mut header_end = None;
+            while let Ok(n) = stream.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                data.extend_from_slice(&chunk[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = Some(pos + 4);
+                        let headers = String::from_utf8_lossy(&data[..pos]);
+                        for line in headers.lines() {
+                            if let Some((k, v)) = line.split_once(':') {
+                                if k.trim().eq_ignore_ascii_case("Content-Length") {
+                                    content_len = v.trim().parse::<usize>().ok();
+                                }
+                            }
+                        }
+                    }
+                }
+                if let (Some(he), Some(cl)) = (header_end, content_len) {
+                    if data.len() >= he + cl {
+                        break;
+                    }
+                }
+            }
+            let body = r#"{"choices":[{"message":{"content":"<think>reasoning</think>\nchore: thinking commit"}}]}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.flush();
+            String::from_utf8_lossy(&data).to_string()
+        } else {
+            String::new()
+        }
+    });
+
+    let dir = tempdir().unwrap();
+    std::fs::write(
+        dir.path().join(".env"),
+        format!("OPENAI_BASE_URL=http://127.0.0.1:{}/v1\n", port),
+    )
+    .unwrap();
+    let mut cfg = Config::default();
+    cfg.explorer.ai_commit = Some(AiCommitConfig {
+        model: "o3-mini".to_string(),
+        use_thinking_model: true,
+        timeout_secs: 300,
+    });
+
+    let endpoint = resolve_ai_commit_endpoint(&cfg, dir.path(), dir.path()).unwrap();
+    assert_eq!(endpoint.timeout_secs, 300);
+    assert!(endpoint.use_thinking_model);
+
+    let msg = generate_ai_commit_message(&endpoint, "diff --git a/a b/a").unwrap();
+    let req = handle.join().unwrap();
+    assert!(!req.contains("\"temperature\""), "Thinking model should omit temperature: {}", req);
+    assert_eq!(msg, "chore: thinking commit");
+}
+
+#[test]
+fn git_plugin_async_push_completes_via_poll_events() {
+    use vimai::plugins::SidebarCommand;
+
+    let dir = tempdir().unwrap();
+    init_test_git_repo(dir.path());
+    let mut plugin = GitPlugin::new(dir.path());
+    plugin.enable_async_io();
+
+    let cmds = plugin.push_action();
+    assert!(cmds.iter().any(|c| matches!(c, SidebarCommand::SetStatus(m) if m.contains("Pushing"))));
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut pending = Vec::new();
+    while std::time::Instant::now() < deadline {
+        if plugin.poll_events() {
+            let next = plugin.take_pending_commands();
+            if !next.is_empty() {
+                pending = next;
+                break;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(pending.iter().any(|c| matches!(c, SidebarCommand::SetStatus(_))));
+}

@@ -109,3 +109,35 @@ fn config_default_has_shortcuts() {
     assert!(!cfg.shortcuts.explorer.is_empty());
 }
 
+#[test]
+fn load_parses_all_vimai_toml_sections_and_deep_merges() {
+    let dir = tempdir().unwrap();
+    let repo_toml = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/vimai.toml")).unwrap();
+    let config_path = dir.path().join("vimai.toml");
+    std::fs::write(&config_path, repo_toml).unwrap();
+
+    let (cfg, warnings) = ConfigManager::load_with_diagnostics(&config_path);
+    assert!(warnings.is_empty(), "Unexpected warnings: {:?}", warnings);
+    assert_eq!(cfg.commands.pane3_right_bottom, "");
+    assert_eq!(cfg.explorer.ai_commit.as_ref().unwrap().timeout_secs, 300);
+    assert!(cfg.file_search.commands.contains_key("list"));
+    assert!(cfg.neovim.enabled);
+    assert_eq!(cfg.neovim.languages.len(), 2);
+    assert!(cfg.vim.enabled);
+    assert_eq!(cfg.git.default_path.as_deref(), Some("."));
+    assert_eq!(cfg.workspace.default_path, ".");
+    assert_eq!(cfg.workspace.base_path, ".");
+    // Unspecified default shortcuts remain intact after deep merge.
+    assert!(!cfg.shortcuts.save_file.is_empty());
+}
+
+#[test]
+fn load_with_diagnostics_reports_invalid_toml() {
+    let dir = tempdir().unwrap();
+    let config_path = dir.path().join("vimai.toml");
+    std::fs::write(&config_path, "[commands\nbroken = ").unwrap();
+
+    let (_cfg, warnings) = ConfigManager::load_with_diagnostics(&config_path);
+    assert!(!warnings.is_empty());
+}
+

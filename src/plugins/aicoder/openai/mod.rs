@@ -106,11 +106,7 @@ fn read_target_context(file_path: Option<&Path>) -> (String, String, String) {
     } else {
         ("workspace".to_string(), String::new())
     };
-    let snippet = if code_content.len() > 3000 {
-        code_content[..3000].to_string()
-    } else {
-        code_content.clone()
-    };
+    let snippet = crate::shared::truncate_utf8(&code_content, 3000).to_string();
     (file_name, code_content, snippet)
 }
 

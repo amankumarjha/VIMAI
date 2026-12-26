@@ -2,11 +2,84 @@ use std::{
     collections::HashMap,
     env, fs,
     path::Path,
+    sync::OnceLock,
 };
+
+use regex::{Captures, Regex};
 
 use super::types::Config;
 
 pub struct ConfigManager;
+
+fn env_regexes() -> (
+    Option<&'static Regex>,
+    Option<&'static Regex>,
+    Option<&'static Regex>,
+    Option<&'static Regex>,
+) {
+    static RE_ENV: OnceLock<Option<Regex>> = OnceLock::new();
+    static RE_BRACE: OnceLock<Option<Regex>> = OnceLock::new();
+    static RE_BRACKET: OnceLock<Option<Regex>> = OnceLock::new();
+    static RE_DOLLAR: OnceLock<Option<Regex>> = OnceLock::new();
+    (
+        RE_ENV
+            .get_or_init(|| Regex::new(r"\$\{env:([a-zA-Z0-9_]+)(?::-([^}]*))?\}").ok())
+            .as_ref(),
+        RE_BRACE
+            .get_or_init(|| Regex::new(r"\{\{([a-zA-Z0-9_]+)\}\}").ok())
+            .as_ref(),
+        RE_BRACKET
+            .get_or_init(|| Regex::new(r"\$\{([a-zA-Z0-9_]+)\}").ok())
+            .as_ref(),
+        RE_DOLLAR
+            .get_or_init(|| Regex::new(r"\$([a-zA-Z0-9_]+)").ok())
+            .as_ref(),
+    )
+}
+
+fn merge_toml_values(base: &mut toml::Value, overlay: toml::Value) {
+    match (base, overlay) {
+        (toml::Value::Table(base_map), toml::Value::Table(overlay_map)) => {
+            for (k, v) in overlay_map {
+                if let Some(existing) = base_map.get_mut(&k) {
+                    merge_toml_values(existing, v);
+                } else {
+                    base_map.insert(k, v);
+                }
+            }
+        }
+        (base_slot, overlay_val) => {
+            *base_slot = overlay_val;
+        }
+    }
+}
+
+fn merge_config_file(
+    base: &mut toml::Value,
+    path: &Path,
+    warnings: &mut Vec<String>,
+) -> bool {
+    if !path.exists() {
+        return false;
+    }
+    let content = match fs::read_to_string(path) {
+        Ok(c) => c,
+        Err(err) => {
+            warnings.push(format!("Failed to read config '{}': {}", path.display(), err));
+            return false;
+        }
+    };
+    match toml::from_str::<toml::Value>(&content) {
+        Ok(parsed) => {
+            merge_toml_values(base, parsed);
+            true
+        }
+        Err(err) => {
+            warnings.push(format!("Invalid config TOML '{}': {}", path.display(), err));
+            false
+        }
+    }
+}
 
 impl ConfigManager {
     pub fn defaults() -> Config {
@@ -56,56 +129,31 @@ impl ConfigManager {
     }
 
     pub fn expand_env_string(input: &str, env_bindings: &HashMap<String, String>) -> String {
-        let re_env = regex::Regex::new(r"\$\{env:([a-zA-Z0-9_]+)(?::-([^}]*))?\}").unwrap();
-        let result = re_env.replace_all(input, |caps: &regex::Captures| {
-            let var = &caps[1];
-            let fallback = caps.get(2).map(|m| m.as_str()).unwrap_or("");
-            if let Some(val) = env_bindings.get(var) {
-                val.to_string()
-            } else if let Ok(val) = env::var(var) {
-                val
-            } else {
-                fallback.to_string()
-            }
-        });
+        let (re_env, re_brace, re_bracket, re_dollar) = env_regexes();
+        let lookup = |var: &str| -> Option<String> {
+            env_bindings
+                .get(var)
+                .cloned()
+                .or_else(|| env::var(var).ok())
+        };
 
-        let re_brace = regex::Regex::new(r"\{\{([a-zA-Z0-9_]+)\}\}").unwrap();
-        let result2 = re_brace.replace_all(&result, |caps: &regex::Captures| {
-            let var = &caps[1];
-            if let Some(val) = env_bindings.get(var) {
-                val.to_string()
-            } else if let Ok(val) = env::var(var) {
-                val
-            } else {
-                caps[0].to_string()
-            }
-        });
-
-        let re_bracket = regex::Regex::new(r"\$\{([a-zA-Z0-9_]+)\}").unwrap();
-        let result3 = re_bracket.replace_all(&result2, |caps: &regex::Captures| {
-            let var = &caps[1];
-            if let Some(val) = env_bindings.get(var) {
-                val.to_string()
-            } else if let Ok(val) = env::var(var) {
-                val
-            } else {
-                caps[0].to_string()
-            }
-        });
-
-        let re_dollar = regex::Regex::new(r"\$([a-zA-Z0-9_]+)").unwrap();
-        let result4 = re_dollar.replace_all(&result3, |caps: &regex::Captures| {
-            let var = &caps[1];
-            if let Some(val) = env_bindings.get(var) {
-                val.to_string()
-            } else if let Ok(val) = env::var(var) {
-                val
-            } else {
-                caps[0].to_string()
-            }
-        });
-
-        result4.into_owned()
+        let mut current = input.to_string();
+        if let Some(re) = re_env {
+            current = re
+                .replace_all(&current, |caps: &Captures| {
+                    let fallback = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+                    lookup(&caps[1]).unwrap_or_else(|| fallback.to_string())
+                })
+                .into_owned();
+        }
+        for re in [re_brace, re_bracket, re_dollar].into_iter().flatten() {
+            current = re
+                .replace_all(&current, |caps: &Captures| {
+                    lookup(&caps[1]).unwrap_or_else(|| caps[0].to_string())
+                })
+                .into_owned();
+        }
+        current
     }
 
     pub fn expand_placeholders(cfg: &mut Config, env_bindings: &HashMap<String, String>) {
@@ -165,48 +213,45 @@ impl ConfigManager {
         }
     }
 
-    pub fn load(config_path: &Path) -> Config {
+    pub fn load_with_diagnostics(config_path: &Path) -> (Config, Vec<String>) {
         let cwd = config_path.parent().unwrap_or_else(|| Path::new("."));
         let env_bindings = Self::load_env_bindings(cwd);
+        let mut warnings = Vec::new();
 
-        let mut base_config = Config::default();
+        let mut merged = toml::Value::try_from(Config::default())
+            .unwrap_or_else(|_| toml::Value::Table(toml::Table::new()));
 
         let system_paths = [
             Path::new("/etc/vimai/vimai.toml"),
             Path::new("/usr/local/share/vimai/vimai.toml"),
         ];
         for sys_path in &system_paths {
-            if sys_path.exists() {
-                if let Ok(content) = fs::read_to_string(sys_path) {
-                    if let Ok(parsed) = toml::from_str::<Config>(&content) {
-                        base_config = parsed;
-                        break;
-                    }
-                }
+            if merge_config_file(&mut merged, sys_path, &mut warnings) {
+                break;
             }
         }
 
         if let Some(home) = dirs::home_dir() {
             let global_path = home.join(".vimai").join("vimai.toml");
-            if global_path.exists() {
-                if let Ok(content) = fs::read_to_string(&global_path) {
-                    if let Ok(parsed) = toml::from_str::<Config>(&content) {
-                        base_config = parsed;
-                    }
-                }
-            }
+            let _ = merge_config_file(&mut merged, &global_path, &mut warnings);
         }
 
-        if config_path.exists() {
-            if let Ok(content) = fs::read_to_string(config_path) {
-                if let Ok(parsed) = toml::from_str::<Config>(&content) {
-                    base_config = parsed;
-                }
-            }
-        }
+        let _ = merge_config_file(&mut merged, config_path, &mut warnings);
 
-        Self::expand_placeholders(&mut base_config, &env_bindings);
-        base_config
+        let mut config = match merged.try_into::<Config>() {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                warnings.push(format!("Merged config failed validation: {}", err));
+                Config::default()
+            }
+        };
+
+        Self::expand_placeholders(&mut config, &env_bindings);
+        (config, warnings)
+    }
+
+    pub fn load(config_path: &Path) -> Config {
+        Self::load_with_diagnostics(config_path).0
     }
 }
 

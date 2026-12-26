@@ -259,7 +259,23 @@ impl VimaiApp {
                 let prev = self.focused.clone();
                 let was_sidebar = self.is_sidebar_focused(false);
                 self.open_flow_canvas();
-                self.active_flow_canvas_mut().start_pipeline();
+                if self.flow_canvas_mode == super::types::FlowCanvasMode::Custom {
+                    let active_file = self.active_file.clone();
+                    let cmds = if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
+                        plugin.run_custom_flow_pipeline(active_file.as_deref())
+                    } else {
+                        Vec::new()
+                    };
+                    for c in cmds {
+                        self.apply_sidebar_command(c);
+                    }
+                } else {
+                    self.active_flow_canvas_mut().start_pipeline();
+                    self.status_message = Some(
+                        "Default DAG preview run started (open a Custom Flow to run commands)"
+                            .to_string(),
+                    );
+                }
                 if was_sidebar {
                     self.focused = prev;
                 }

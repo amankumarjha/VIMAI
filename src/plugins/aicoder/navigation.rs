@@ -97,18 +97,7 @@ impl AiCoderPlugin {
                     SidebarCommand::SetStatus("AI Coder: Copilot answered question".to_string()),
                 ]
             }
-            AiCoderSection::AddFlow => {
-                self.custom_flow_workflow
-                    .execute_pipeline(&self.client, target_file.as_deref());
-                self.status = "Add Flow Pipeline Executed ✓".to_string();
-                if let Some(ref res) = self.custom_flow_workflow.last_execution_result {
-                    self.set_response(res.clone());
-                }
-                vec![
-                    SidebarCommand::OpenCustomFlowCanvas,
-                    SidebarCommand::SetStatus("AI Coder: Add Flow pipeline executed.".to_string()),
-                ]
-            }
+            AiCoderSection::AddFlow => self.trigger_custom_flow_execution(target_file.as_deref()),
         }
     }
 

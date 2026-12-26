@@ -22,6 +22,7 @@ pub struct SavedFlowData {
 #[derive(Debug, Clone)]
 pub struct SavedFlowSummary {
     pub filename: String,
+    pub display_name: String,
     pub path: PathBuf,
     pub card_count: usize,
     pub edge_count: usize,
@@ -77,6 +78,11 @@ impl AddFlowWorkflow {
                                 }
                                 list.push(SavedFlowSummary {
                                     filename: fname.to_string(),
+                                    display_name: data
+                                        .name
+                                        .strip_suffix(".json")
+                                        .unwrap_or(&data.name)
+                                        .to_string(),
                                     path: path.clone(),
                                     card_count: data.cards.len(),
                                     edge_count: data.edges.len(),
@@ -99,14 +105,19 @@ impl AddFlowWorkflow {
             if let Some(ref fname) = self.current_flow_filename {
                 let file_path = dir.join(fname);
                 if file_path.exists() {
-                    let _ = std::fs::remove_file(&file_path);
+                    if let Err(err) = std::fs::remove_file(&file_path) {
+                        self.status = format!("Failed to remove empty flow '{}': {}", fname, err);
+                    }
                 }
             }
             self.refresh_saved_flows();
             return;
         }
 
-        let _ = std::fs::create_dir_all(&dir);
+        if let Err(err) = std::fs::create_dir_all(&dir) {
+            self.status = format!("Failed to create flows dir '{}': {}", dir.display(), err);
+            return;
+        }
 
         let fname = if let Some(ref name) = self.current_flow_filename {
             name.clone()
@@ -124,16 +135,32 @@ impl AddFlowWorkflow {
             .map(|old_data| old_data.created_at_utc);
         let created_at_utc = existing_created.unwrap_or_else(|| now_utc.clone());
 
+        let persisted_name = {
+            let trimmed = self.canvas.flow_name.trim();
+            if trimmed.is_empty() {
+                fname.strip_suffix(".json").unwrap_or(&fname).to_string()
+            } else {
+                trimmed.to_string()
+            }
+        };
+
         let data = SavedFlowData {
-            name: fname,
+            name: persisted_name,
             created_at_utc,
             updated_at_utc: now_utc,
             cards: self.canvas.cards.clone(),
             edges: self.canvas.edges.clone(),
         };
 
-        if let Ok(json_str) = serde_json::to_string_pretty(&data) {
-            let _ = std::fs::write(&file_path, json_str);
+        match serde_json::to_string_pretty(&data) {
+            Ok(json_str) => {
+                if let Err(err) = std::fs::write(&file_path, json_str) {
+                    self.status = format!("Failed to save flow '{}': {}", fname, err);
+                }
+            }
+            Err(err) => {
+                self.status = format!("Failed to serialize flow '{}': {}", fname, err);
+            }
         }
 
         self.refresh_saved_flows();
@@ -162,6 +189,15 @@ impl AddFlowWorkflow {
             if let Ok(data) = serde_json::from_str::<SavedFlowData>(&content) {
                 self.canvas.cards = data.cards;
                 self.canvas.edges = data.edges;
+                let restored_name = data
+                    .name
+                    .trim()
+                    .strip_suffix(".json")
+                    .unwrap_or(data.name.trim())
+                    .to_string();
+                if !restored_name.is_empty() {
+                    self.canvas.flow_name = restored_name;
+                }
                 normalize_legacy_default_titles(&mut self.canvas.cards);
                 self.canvas.ensure_loop_containers();
                 sanitize_edges_recursive(&mut self.canvas.cards, &mut self.canvas.edges);
@@ -214,7 +250,10 @@ impl AddFlowWorkflow {
         let old_path = dir.join(&old_clean);
         let new_path = dir.join(&new_clean);
         if old_path.exists() && old_clean != new_clean {
-            let _ = std::fs::rename(&old_path, &new_path);
+            if let Err(err) = std::fs::rename(&old_path, &new_path) {
+                self.status = format!("Failed to rename flow '{}': {}", old_clean, err);
+                return None;
+            }
         }
 
         self.canvas.flow_name = display_name.clone();

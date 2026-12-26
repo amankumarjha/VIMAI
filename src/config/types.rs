@@ -3,13 +3,17 @@ use std::collections::HashMap;
 
 use super::shortcuts::ShortcutsConfig;
 
+fn default_pane3_right_bottom() -> String {
+    "bash".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommandsConfig {
     #[serde(default = "default_pane1_left")]
     pub pane1_left: String,
     #[serde(default = "default_pane2_right_top")]
     pub pane2_right_top: String,
-    #[serde(default)]
+    #[serde(default = "default_pane3_right_bottom")]
     pub pane3_right_bottom: String,
     #[serde(default = "default_sidebar_default")]
     pub sidebar_default: String,
@@ -30,7 +34,7 @@ impl Default for CommandsConfig {
         Self {
             pane1_left: default_pane1_left(),
             pane2_right_top: default_pane2_right_top(),
-            pane3_right_bottom: String::new(),
+            pane3_right_bottom: default_pane3_right_bottom(),
             sidebar_default: default_sidebar_default(),
         }
     }
@@ -139,6 +143,92 @@ pub struct SearchConfig {
 pub struct GitConfig {
     #[serde(default)]
     pub commands: HashMap<String, Vec<String>>,
+    #[serde(default)]
+    pub default_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct FileSearchConfig {
+    #[serde(default)]
+    pub commands: HashMap<String, Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct EditorLanguageConfig {
+    pub id: String,
+    #[serde(default)]
+    pub preset: Option<String>,
+    #[serde(default)]
+    pub treesitter: Vec<String>,
+    #[serde(default)]
+    pub lsp_servers: Vec<String>,
+    #[serde(default)]
+    pub formatters: Vec<String>,
+    #[serde(default)]
+    pub mason_packages: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EditorPresetConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default = "default_app_name")]
+    pub app_name: String,
+    #[serde(default = "default_base_command")]
+    pub base_command: String,
+    #[serde(default = "default_true")]
+    pub auto_install: bool,
+    #[serde(default = "default_true")]
+    pub format_on_save: bool,
+    #[serde(default)]
+    pub extra_mason_packages: Vec<String>,
+    #[serde(default)]
+    pub custom_lua_files: Vec<String>,
+    #[serde(default)]
+    pub languages: Vec<EditorLanguageConfig>,
+}
+
+fn default_app_name() -> String {
+    "vimai".to_string()
+}
+fn default_base_command() -> String {
+    "vim -n -p".to_string()
+}
+
+impl Default for EditorPresetConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            app_name: default_app_name(),
+            base_command: default_base_command(),
+            auto_install: true,
+            format_on_save: true,
+            extra_mason_packages: Vec::new(),
+            custom_lua_files: Vec::new(),
+            languages: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkspaceConfig {
+    #[serde(default = "default_dot")]
+    pub default_path: String,
+    #[serde(default = "default_dot")]
+    pub base_path: String,
+}
+
+fn default_dot() -> String {
+    ".".to_string()
+}
+
+impl Default for WorkspaceConfig {
+    fn default() -> Self {
+        Self {
+            default_path: default_dot(),
+            base_path: default_dot(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -206,6 +296,16 @@ pub struct Config {
     #[serde(default)]
     pub git: GitConfig,
     #[serde(default)]
+    pub file_search: FileSearchConfig,
+    #[serde(default)]
+    pub plugins: toml::Table,
+    #[serde(default)]
+    pub neovim: EditorPresetConfig,
+    #[serde(default)]
+    pub vim: EditorPresetConfig,
+    #[serde(default)]
     pub accessibility: AccessibilityConfig,
+    #[serde(default)]
+    pub workspace: WorkspaceConfig,
 }
 

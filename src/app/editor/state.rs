@@ -4,6 +4,11 @@ use crate::session::PaneSession;
 
 use super::super::types::{VimaiApp, PRIMARY_PANE_ID, SECONDARY_PANE_ID};
 
+fn row_has_modified_marker(line: &str) -> bool {
+    line.split(|c: char| c.is_whitespace() || matches!(c, '│' | '|' | '┃' | '' | '' | '' | ''))
+        .any(|tok| matches!(tok, "[+]" | "[Modified]"))
+}
+
 impl VimaiApp {
     pub fn is_session_buffer_modified(session: &PaneSession) -> bool {
         let (rows, cols) = session.terminal.screen().size();
@@ -16,7 +21,7 @@ impl VimaiApp {
                     line.push_str(&cell.contents());
                 }
             }
-            if line.contains("[+]") || line.contains("[Modified]") {
+            if row_has_modified_marker(&line) {
                 return true;
             }
         }

@@ -59,18 +59,7 @@ impl SearchPlugin {
                             self.selected = 2;
                         }
                     } else if self.selected == 1 {
-                        if self.query.is_empty() {
-                            return vec![SidebarCommand::SetStatus(
-                                "Enter a search query before replacing".to_string(),
-                            )];
-                        }
-                        let (count, files) = self.execute_replace();
-                        let msg = if count == 0 {
-                            "No matches found to replace".to_string()
-                        } else {
-                            format!("Replaced {} occurrence(s) in {} file(s)", count, files)
-                        };
-                        return vec![SidebarCommand::SetStatus(msg)];
+                        return self.trigger_replace();
                     } else if self.selected >= 2 {
                         return self.execute_by_index(self.selected, config);
                     }

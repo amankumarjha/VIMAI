@@ -61,26 +61,71 @@ impl VimaiApp {
         }
     }
 
+    /// Escapes a filesystem path for Vim/Neovim Ex commands (`:edit!`, `:w`, `:diffsplit`).
+    /// Strips control characters (`\0`, `\r`, `\n`) to prevent Ex command injection.
+    pub fn escape_vim_fname(raw: &str) -> String {
+        let cleaned: String = raw
+            .chars()
+            .filter(|&c| c != '\0' && c != '\r' && c != '\n')
+            .collect();
+        let mut out = String::with_capacity(cleaned.len() + 8);
+        if cleaned.starts_with('-') || cleaned.starts_with('+') {
+            out.push_str("./");
+        }
+        for ch in cleaned.chars() {
+            if matches!(
+                ch,
+                '\\' | ' '
+                    | '\t'
+                    | '*'
+                    | '?'
+                    | '['
+                    | ']'
+                    | '{'
+                    | '}'
+                    | '$'
+                    | '%'
+                    | '#'
+                    | '|'
+                    | '"'
+                    | '\''
+                    | '`'
+                    | ';'
+                    | '!'
+                    | '('
+                    | ')'
+                    | '&'
+                    | '<'
+                    | '>'
+                    | '~'
+            ) {
+                out.push('\\');
+            }
+            out.push(ch);
+        }
+        out
+    }
+
     pub(crate) fn format_vim_path(&self, path: &Path) -> String {
-        self.relative_or_full_path(path).replace(' ', "\\ ")
+        Self::escape_vim_fname(&self.relative_or_full_path(path))
     }
 
     pub(crate) fn format_shell_path(&self, path: &Path) -> String {
         shell_words::quote(&self.relative_or_full_path(path)).into_owned()
     }
 
-    pub(crate) fn editor_diff_launch_cmd(&self, escaped_path: &str, orig_path: &Path) -> String {
-        let orig_escaped = orig_path.to_string_lossy().replace(' ', "\\ ");
+    pub(crate) fn editor_diff_launch_cmd(&self, shell_path: &str, orig_path: &Path) -> String {
+        let orig_quoted = shell_words::quote(&orig_path.to_string_lossy()).into_owned();
         format!(
             "{} -c \"wincmd h | setlocal readonly buftype=nowrite | wincmd l\" {} {}",
             Self::vimdiff_command_name(),
-            orig_escaped,
-            escaped_path
+            orig_quoted,
+            shell_path
         )
     }
 
     pub(crate) fn editor_diff_ex_cmd(&self, escaped_path: &str, orig_path: &Path) -> String {
-        let orig_escaped = orig_path.to_string_lossy().replace(' ', "\\ ");
+        let orig_escaped = Self::escape_vim_fname(&orig_path.to_string_lossy());
         format!(
             "\x1b:set autoread\r:silent! only\r:diffoff!\r:edit! {}\r:vert diffsplit {}\r:wincmd h\r:setlocal readonly buftype=nowrite\r:wincmd l\r",
             escaped_path, orig_escaped
@@ -162,11 +207,11 @@ impl VimaiApp {
         let restart_cmd = if self.comparing_files.len() >= 2 {
             self.build_vimdiff_compare_launch_command(&self.comparing_files)
         } else if let Some(ref path) = self.active_file {
-            let escaped_path = self.format_vim_path(path);
+            let shell_path = self.format_shell_path(path);
             if let Some(ref orig_path) = orig_diff_file {
-                self.editor_diff_launch_cmd(&escaped_path, orig_path)
+                self.editor_diff_launch_cmd(&shell_path, orig_path)
             } else {
-                format!("{} {}", Self::editor_command_name(), escaped_path)
+                format!("{} {}", Self::editor_command_name(), shell_path)
             }
         } else {
             Self::editor_command_name().to_string()
@@ -179,19 +224,32 @@ impl VimaiApp {
             return;
         }
 
-        if let Some(session) = self.panes.get_mut(&target_pane) {
+        let write_err = if let Some(session) = self.panes.get_mut(&target_pane) {
             if !Self::is_session_editor(session) {
                 let cmd = format!("\x03\x15{}\r", restart_cmd);
-                let _ = session.write_bytes(cmd.as_bytes());
+                let res = session.write_bytes(cmd.as_bytes()).err().map(|e| e.to_string());
                 self.editing_file_override = Some(true);
+                res
+            } else {
+                None
             }
+        } else {
+            None
+        };
+        if let Some(err) = write_err {
+            self.status_message = Some(format!("Failed to launch editor: {}", err));
         }
     }
 
     pub fn new_file_in_editor(&mut self) {
         let target_pane = self.resolve_editor_target_pane_id();
-        if let Some(session) = self.panes.get_mut(&target_pane) {
-            let _ = session.write_bytes(b"\x1b:tabnew\r");
+        let write_err = self
+            .panes
+            .get_mut(&target_pane)
+            .and_then(|s| s.write_bytes(b"\x1b:tabnew\r").err())
+            .map(|e| e.to_string());
+        if let Some(err) = write_err {
+            self.status_message = Some(format!("Failed to open new tab in editor: {}", err));
         }
         self.set_active_file_state(Some(PathBuf::from("Untitled")), false);
         self.focused = target_pane.to_string();
@@ -203,18 +261,29 @@ impl VimaiApp {
             .active_file
             .as_deref()
             .is_some_and(|p| p != Path::new("Untitled"));
-        if let Some(session) = self.panes.get_mut(&target_pane) {
-            let cmd: &[u8] = if has_named_file { b"\x1b:w\r" } else { b"\x1b:w " };
-            let _ = session.write_bytes(cmd);
+        let cmd: &[u8] = if has_named_file { b"\x1b:w\r" } else { b"\x1b:w " };
+        let write_err = self
+            .panes
+            .get_mut(&target_pane)
+            .and_then(|s| s.write_bytes(cmd).err())
+            .map(|e| e.to_string());
+        if let Some(err) = write_err {
+            self.status_message = Some(format!("Failed to save file in editor: {}", err));
         }
         self.focused = target_pane.to_string();
     }
 
     pub fn save_file_as_in_editor(&mut self, path: &Path) {
         let target_pane = self.resolve_editor_target_pane_id();
-        if let Some(session) = self.panes.get_mut(&target_pane) {
-            let cmd = format!("\x1b:w {}\r", path.display());
-            let _ = session.write_bytes(cmd.as_bytes());
+        let escaped = Self::escape_vim_fname(&path.to_string_lossy());
+        let cmd = format!("\x1b:w {}\r", escaped);
+        let write_err = self
+            .panes
+            .get_mut(&target_pane)
+            .and_then(|s| s.write_bytes(cmd.as_bytes()).err())
+            .map(|e| e.to_string());
+        if let Some(err) = write_err {
+            self.status_message = Some(format!("Failed to save file as: {}", err));
         }
         self.set_active_file_state(Some(path.to_path_buf()), true);
         self.focused = target_pane.to_string();

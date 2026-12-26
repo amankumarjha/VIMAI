@@ -17,19 +17,13 @@ use crate::plugins::{SidebarCommand, SidebarPlugin};
 use crate::swap_file::process_swap_files;
 use crate::ui::icons::ICON_EXPLORER;
 
-pub use types::{DeletedItem, ExplorerPlugin, TreeItem};
+pub use types::{DeletedEntry, DeletedItem, ExplorerPlugin, TreeItem};
 
 impl ExplorerPlugin {
     pub fn new(cwd: &Path, _config: &Config) -> Self {
         let mut expanded = HashSet::new();
         expanded.insert(PathBuf::from(tree::WORKSPACE_HEADER_PATH));
         expanded.insert(cwd.to_path_buf());
-
-        #[cfg(target_os = "linux")]
-        let inotify_fd = {
-            let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-            (fd >= 0).then_some(fd)
-        };
 
         let mut plugin = Self {
             cwd: cwd.to_path_buf(),
@@ -42,12 +36,11 @@ impl ExplorerPlugin {
             create_name: String::new(),
             external_picker_mode: None,
             deleted_history: Vec::new(),
+            last_error: None,
             git_status_cache: HashMap::new(),
             last_selected_root: None,
             workspace_name: None,
-            #[cfg(target_os = "linux")]
-            inotify_fd,
-            #[cfg(target_os = "linux")]
+            inotify: crate::shared::InotifyHandle::new(),
             watched_wds: HashMap::new(),
             git_dirty: false,
             last_git_event: None,

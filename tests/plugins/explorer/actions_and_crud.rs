@@ -116,6 +116,39 @@ fn delete_selected_removes_file_and_restore_brings_it_back() {
 }
 
 #[test]
+fn delete_selected_folder_restores_nested_files_and_empty_subdirs() {
+    let dir = tempdir().unwrap();
+    let folder = dir.path().join("my_folder");
+    let nested = folder.join("nested");
+    let empty_sub = folder.join("empty_sub");
+    fs::create_dir_all(&nested).unwrap();
+    fs::create_dir_all(&empty_sub).unwrap();
+    fs::write(folder.join("top.txt"), "top content").unwrap();
+    fs::write(nested.join("inner.rs"), "fn inner() {}\n").unwrap();
+
+    let cfg = Config::default();
+    let mut plugin = ExplorerPlugin::new(dir.path(), &cfg);
+    let folder_pos = plugin.items.iter().position(|i| i.path == folder).unwrap();
+    plugin.selected = folder_pos;
+
+    plugin.delete_selected();
+    assert!(!folder.exists());
+    assert_eq!(plugin.deleted_history.len(), 1);
+    assert!(plugin.last_error.is_none());
+
+    plugin.restore_last_deleted();
+    assert!(folder.is_dir());
+    assert!(empty_sub.is_dir());
+    assert_eq!(fs::read_to_string(folder.join("top.txt")).unwrap(), "top content");
+    assert_eq!(
+        fs::read_to_string(nested.join("inner.rs")).unwrap(),
+        "fn inner() {}\n"
+    );
+    assert!(plugin.deleted_history.is_empty());
+    assert!(plugin.last_error.is_none());
+}
+
+#[test]
 fn commit_create_creates_file_on_disk() {
     let dir = tempdir().unwrap();
     let cfg = Config::default();

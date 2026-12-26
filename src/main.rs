@@ -10,7 +10,7 @@ use crossterm::{
 use ratatui::{backend::CrosstermBackend, layout::Rect, Terminal};
 use std::{
     env,
-    io::{self, stdout},
+    io::{self, stdout, Write},
     path::Path,
     process::Command,
     time::Duration,
@@ -148,6 +148,14 @@ fn run_app(
                     let _ = execute!(out, style);
                     last_cursor_style = Some(style);
                 }
+            }
+            let alerts = app.drain_terminal_alerts();
+            if !alerts.is_empty() {
+                let mut out = io::stdout();
+                for seq in alerts {
+                    let _ = out.write_all(seq.as_bytes());
+                }
+                let _ = out.flush();
             }
             needs_redraw = false;
         }

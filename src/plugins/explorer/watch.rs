@@ -4,7 +4,7 @@ use std::{
     time::{Instant, SystemTime},
 };
 
-use crate::shared::sync_mtime;
+use crate::shared::{sync_mtime, WATCH_EXPLORER_DIR_MASK};
 
 use super::tree::WORKSPACE_HEADER_PATH;
 use super::types::ExplorerPlugin;
@@ -23,74 +23,54 @@ fn check_map_mtime(map: &mut HashMap<PathBuf, SystemTime>, path: PathBuf) -> boo
 
 impl ExplorerPlugin {
     pub fn sync_watches(&mut self) {
-        #[cfg(target_os = "linux")]
-        if let Some(fd) = self.inotify_fd {
-            let mut desired = HashSet::new();
-            let roots = if self.roots.is_empty() {
-                vec![self.cwd.clone()]
+        let Some(ref handle) = self.inotify else {
+            return;
+        };
+
+        let mut desired = HashSet::new();
+        let roots = if self.roots.is_empty() {
+            vec![self.cwd.clone()]
+        } else {
+            self.roots.clone()
+        };
+
+        for r in &roots {
+            if r.is_dir() {
+                desired.insert(r.clone());
+                let git_dir = r.join(".git");
+                if git_dir.is_dir() {
+                    desired.insert(git_dir);
+                }
+            }
+        }
+
+        for exp in &self.expanded {
+            if exp.is_dir() && !exp.starts_with(WORKSPACE_HEADER_PATH) {
+                desired.insert(exp.clone());
+            }
+        }
+
+        self.watched_wds.retain(|path, &mut wd| {
+            if !desired.contains(path) {
+                handle.remove_watch(wd);
+                false
             } else {
-                self.roots.clone()
-            };
-
-            for r in &roots {
-                if r.is_dir() {
-                    desired.insert(r.clone());
-                    let git_dir = r.join(".git");
-                    if git_dir.is_dir() {
-                        desired.insert(git_dir);
-                    }
-                }
+                true
             }
+        });
 
-            for exp in &self.expanded {
-                if exp.is_dir() && !exp.starts_with(WORKSPACE_HEADER_PATH) {
-                    desired.insert(exp.clone());
-                }
-            }
-
-            self.watched_wds.retain(|path, &mut wd| {
-                if !desired.contains(path) {
-                    unsafe {
-                        libc::inotify_rm_watch(fd, wd);
-                    }
-                    false
-                } else {
-                    true
-                }
-            });
-
-            let mask = libc::IN_MODIFY
-                | libc::IN_CLOSE_WRITE
-                | libc::IN_MOVED_TO
-                | libc::IN_MOVED_FROM
-                | libc::IN_CREATE
-                | libc::IN_DELETE
-                | libc::IN_ATTRIB;
-
-            for path in desired {
-                if !self.watched_wds.contains_key(&path) {
-                    if let Ok(c_path) = std::ffi::CString::new(path.to_string_lossy().as_bytes()) {
-                        let wd = unsafe { libc::inotify_add_watch(fd, c_path.as_ptr(), mask) };
-                        if wd >= 0 {
-                            self.watched_wds.insert(path, wd);
-                        }
-                    }
+        for path in desired {
+            if !self.watched_wds.contains_key(&path) {
+                if let Some(wd) = handle.add_watch(&path, WATCH_EXPLORER_DIR_MASK) {
+                    self.watched_wds.insert(path, wd);
                 }
             }
         }
     }
 
     pub fn poll_events(&mut self) -> bool {
-        #[cfg(target_os = "linux")]
-        if let Some(fd) = self.inotify_fd {
-            let mut buf = [0u8; 4096];
-            let n =
-                unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
-
-            if n > 0 {
-                while unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) }
-                    > 0
-                {}
+        if let Some(ref handle) = self.inotify {
+            if handle.drain_events() {
                 self.git_dirty = true;
                 self.last_git_event = Some(Instant::now());
             }
@@ -105,8 +85,6 @@ impl ExplorerPlugin {
                     }
                 }
             }
-
-            return self.poll_fallback_git_status();
         }
 
         self.poll_fallback_git_status()

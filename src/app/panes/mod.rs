@@ -31,20 +31,26 @@ impl VimaiApp {
     ) -> bool {
         let env_map = ConfigManager::load_env_bindings(&self.cwd);
         let env_vec: Vec<(String, String)> = env_map.into_iter().collect();
-        if let Ok(mut session) = PaneSession::new(
+        match PaneSession::new(
             pane_id,
             cmd,
             &self.cwd,
             &env_vec,
             self.session_manager.output_tx.clone(),
         ) {
-            if let Some((rows, cols)) = size {
-                let _ = session.resize(rows, cols);
+            Ok(mut session) => {
+                if let Some((rows, cols)) = size {
+                    if let Err(err) = session.resize(rows, cols) {
+                        self.status_message = Some(format!("Failed to resize pane {}: {}", pane_id, err));
+                    }
+                }
+                self.panes.insert(pane_id, session);
+                true
             }
-            self.panes.insert(pane_id, session);
-            true
-        } else {
-            false
+            Err(err) => {
+                self.status_message = Some(format!("Failed to start pane {} ('{}'): {}", pane_id, cmd, err));
+                false
+            }
         }
     }
 
@@ -76,7 +82,7 @@ impl VimaiApp {
         let mut leaf_ids = Vec::new();
         collect_leaf_ids(&self.layout, &mut leaf_ids);
 
-        let (mut primary_cmd, mut secondary_cmd) = Self::resolve_startup_commands(
+        let (mut primary_cmd, secondary_cmd) = Self::resolve_startup_commands(
             &self.config.commands.pane2_right_top,
             &self.config.commands.pane3_right_bottom,
             persisted_panes,
@@ -85,15 +91,15 @@ impl VimaiApp {
         if primary_cmd.contains("${managed_vim_command}") || primary_cmd == "vim" {
             primary_cmd = Self::editor_command_name().to_string();
         }
-        if secondary_cmd.is_empty() {
-            secondary_cmd = "bash".to_string();
-        }
 
         for pane_id in leaf_ids {
             let cmd = if pane_id == PRIMARY_PANE_ID {
-                &primary_cmd
+                primary_cmd.as_str()
             } else if pane_id == SECONDARY_PANE_ID {
-                &secondary_cmd
+                if secondary_cmd.trim().is_empty() {
+                    continue;
+                }
+                secondary_cmd.as_str()
             } else {
                 "bash"
             };

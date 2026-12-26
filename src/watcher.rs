@@ -1,16 +1,14 @@
-use std::ffi::CString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::shared::{InotifyHandle, WATCH_DIR_MASK, WATCH_FILE_MASK};
+
 #[derive(Debug)]
 pub struct FileWatcher {
-    #[cfg(target_os = "linux")]
-    inotify_fd: Option<libc::c_int>,
-    #[cfg(target_os = "linux")]
-    file_wd: Option<libc::c_int>,
-    #[cfg(target_os = "linux")]
-    dir_wd: Option<libc::c_int>,
+    inotify: Option<InotifyHandle>,
+    file_wd: Option<i32>,
+    dir_wd: Option<i32>,
 
     pub watched_file: Option<PathBuf>,
     pub last_mtime: Option<SystemTime>,
@@ -25,24 +23,10 @@ impl Default for FileWatcher {
 
 impl FileWatcher {
     pub fn new() -> Self {
-        #[cfg(target_os = "linux")]
-        let inotify_fd = {
-            let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-            if fd >= 0 {
-                Some(fd)
-            } else {
-                None
-            }
-        };
-
         Self {
-            #[cfg(target_os = "linux")]
-            inotify_fd,
-            #[cfg(target_os = "linux")]
+            inotify: InotifyHandle::new(),
             file_wd: None,
-            #[cfg(target_os = "linux")]
             dir_wd: None,
-
             watched_file: None,
             last_mtime: None,
             last_size: 0,
@@ -69,50 +53,23 @@ impl FileWatcher {
         self.watched_file = Some(abs_path.clone());
         self.refresh_metadata();
 
-        #[cfg(target_os = "linux")]
-        if let Some(fd) = self.inotify_fd {
+        if let Some(ref handle) = self.inotify {
             if abs_path.exists() {
-                if let Some(c_path) = Self::path_to_cstring(&abs_path) {
-                    let mask = libc::IN_MODIFY
-                        | libc::IN_CLOSE_WRITE
-                        | libc::IN_ATTRIB
-                        | libc::IN_MOVE_SELF
-                        | libc::IN_DELETE_SELF;
-                    let wd = unsafe { libc::inotify_add_watch(fd, c_path.as_ptr(), mask) };
-                    if wd >= 0 {
-                        self.file_wd = Some(wd);
-                    }
-                }
+                self.file_wd = handle.add_watch(&abs_path, WATCH_FILE_MASK);
             }
-
             if let Some(parent) = abs_path.parent() {
-                if let Some(c_parent) = Self::path_to_cstring(parent) {
-                    let mask = libc::IN_MODIFY
-                        | libc::IN_CLOSE_WRITE
-                        | libc::IN_MOVED_TO
-                        | libc::IN_CREATE
-                        | libc::IN_ATTRIB;
-                    let wd = unsafe { libc::inotify_add_watch(fd, c_parent.as_ptr(), mask) };
-                    if wd >= 0 {
-                        self.dir_wd = Some(wd);
-                    }
-                }
+                self.dir_wd = handle.add_watch(parent, WATCH_DIR_MASK);
             }
         }
     }
 
     pub fn unwatch(&mut self) {
-        #[cfg(target_os = "linux")]
-        if let Some(fd) = self.inotify_fd {
+        if let Some(ref handle) = self.inotify {
             if let Some(wd) = self.file_wd.take() {
-                unsafe {
-                    libc::inotify_rm_watch(fd, wd);
-                }
+                handle.remove_watch(wd);
             }
             if let Some(wd) = self.dir_wd.take() {
-                unsafe {
-                    libc::inotify_rm_watch(fd, wd);
-                }
+                handle.remove_watch(wd);
             }
         }
         self.watched_file = None;
@@ -155,68 +112,27 @@ impl FileWatcher {
             None => return false,
         };
 
-        #[cfg(target_os = "linux")]
-        {
-            if let Some(fd) = self.inotify_fd {
-                let mut buf = [0u8; 4096];
-                let n = unsafe {
-                    libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len())
-                };
-
-                if n > 0 {
-                    // Drain any remaining events in queue
-                    while unsafe {
-                        libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len())
-                    } > 0 {}
-
-                    // Re-arm file watch if needed (e.g. after atomic move/replace)
-                    if self.file_wd.is_none() || watched_file.exists() {
-                        if let Some(c_path) = Self::path_to_cstring(&watched_file) {
-                            let mask = libc::IN_MODIFY
-                                | libc::IN_CLOSE_WRITE
-                                | libc::IN_ATTRIB
-                                | libc::IN_MOVE_SELF
-                                | libc::IN_DELETE_SELF;
-                            let wd = unsafe { libc::inotify_add_watch(fd, c_path.as_ptr(), mask) };
-                            if wd >= 0 {
-                                self.file_wd = Some(wd);
-                            }
-                        }
+        if let Some(ref handle) = self.inotify {
+            if handle.drain_events() {
+                // Re-arm file watch if needed (e.g. after atomic move/replace)
+                if self.file_wd.is_none() || watched_file.exists() {
+                    if let Some(wd) = handle.add_watch(&watched_file, WATCH_FILE_MASK) {
+                        self.file_wd = Some(wd);
                     }
-
-                    return self.check_and_update();
                 }
-
-                return false;
+                return self.check_and_update();
             }
+            return false;
         }
 
-        // Fallback for non-Linux platforms
+        // Fallback for non-Linux platforms or when inotify initialization fails
         self.check_and_update()
-    }
-
-    fn path_to_cstring(path: &Path) -> Option<CString> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStrExt;
-            CString::new(path.as_os_str().as_bytes()).ok()
-        }
-        #[cfg(not(unix))]
-        {
-            CString::new(path.to_str()?).ok()
-        }
     }
 }
 
 impl Drop for FileWatcher {
     fn drop(&mut self) {
         self.unwatch();
-        #[cfg(target_os = "linux")]
-        if let Some(fd) = self.inotify_fd.take() {
-            unsafe {
-                libc::close(fd);
-            }
-        }
     }
 }
 

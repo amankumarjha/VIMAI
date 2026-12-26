@@ -209,6 +209,26 @@ impl VimaiApp {
         match action {
             CanvasAction::Close => self.close_flow_canvas(),
             CanvasAction::StatusMessage(msg) => {
+                if msg == "Flow run started!" {
+                    if self.flow_canvas_mode == FlowCanvasMode::Custom {
+                        let active_file = self.active_file.clone();
+                        let cmds = if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
+                            plugin.run_custom_flow_pipeline(active_file.as_deref())
+                        } else {
+                            Vec::new()
+                        };
+                        for c in cmds {
+                            self.apply_sidebar_command(c);
+                        }
+                        return;
+                    }
+                    let preview_msg =
+                        "Default DAG preview run started (open a Custom Flow to run commands)"
+                            .to_string();
+                    self.announce_polite(&preview_msg);
+                    self.status_message = Some(preview_msg);
+                    return;
+                }
                 self.autosave_flow_if_linked(&msg);
                 let lower = msg.to_lowercase();
                 if lower.contains("cannot")

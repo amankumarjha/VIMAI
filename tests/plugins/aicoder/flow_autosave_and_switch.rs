@@ -160,3 +160,78 @@ fn aicoder_flow_autosaves_on_prompt_edit_and_pipeline_execution() {
     assert_eq!(data2.cards[0].status, CardStatus::Complete);
     assert!(data2.cards[0].response.contains("Condition Evaluation"));
 }
+
+#[test]
+fn aicoder_autosave_persists_display_flow_name_and_restores_it() {
+    use vimai::flow_canvas::card::CardPayloadKind;
+    use vimai::plugins::aicoder::custom_flow::SavedFlowData;
+
+    let dir = tempdir().unwrap();
+    let cfg = Config::default();
+    let mut plugin = AiCoderPlugin::new(dir.path(), &cfg);
+
+    plugin.custom_flow_workflow.add_condition_card("echo true", CardPayloadKind::Program);
+    plugin.custom_flow_workflow.canvas.rename_flow("Release Pipeline");
+    plugin.custom_flow_workflow.autosave();
+
+    let fname = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
+    let content = std::fs::read_to_string(dir.path().join("flows").join(&fname)).unwrap();
+    let data: SavedFlowData = serde_json::from_str(&content).unwrap();
+    assert_eq!(data.name, "Release Pipeline");
+
+    let mut reloaded = AiCoderPlugin::new(dir.path(), &cfg);
+    assert!(reloaded.custom_flow_workflow.switch_to_flow(&fname));
+    assert_eq!(reloaded.custom_flow_workflow.canvas.flow_name, "Release Pipeline");
+}
+
+#[test]
+fn openai_client_truncates_multibyte_utf8_safely_at_3000_bytes() {
+    use vimai::plugins::aicoder::openai::{AiCoderSection, DummyOpenAiClient};
+
+    let dir = tempdir().unwrap();
+    let file_path = dir.path().join("utf8.txt");
+    // 1000 copies of a 4-byte emoji straddles byte 3000 cleanly without panic.
+    let content = "a".repeat(2999) + "😀" + "tail";
+    std::fs::write(&file_path, content).unwrap();
+
+    let client = DummyOpenAiClient::new(None);
+    let response = client.complete(AiCoderSection::Summarize, None, Some(&file_path));
+    assert!(!response.is_empty());
+}
+
+#[test]
+fn vimai_app_flow_canvas_r_runs_real_program_card_in_background() {
+    use vimai::flow_canvas::card::{CardKind, CardPayloadKind, CardStatus};
+
+    let dir = tempdir().unwrap();
+    let mut app = vimai::app::VimaiApp::new(dir.path()).unwrap();
+    let cmds = app.sidebar_host.activate_view("aicoder");
+    for c in cmds {
+        app.apply_sidebar_command(c);
+    }
+
+    let canvas = app.active_flow_canvas_mut();
+    canvas.cards.clear();
+    canvas.edges.clear();
+    let cid = canvas.add_custom_card_with_kind(
+        "echo REAL_FLOW_OK",
+        CardKind::Task,
+        CardPayloadKind::Program,
+    );
+    canvas.selected_card_id = Some(cid.clone());
+    app.focused = vimai::app::PRIMARY_PANE_ID.to_string();
+
+    app.handle_key_event(KeyCode::Char('r'), KeyModifiers::empty());
+    assert!(app.active_flow_canvas().is_running);
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while app.active_flow_canvas().is_running && std::time::Instant::now() < deadline {
+        app.poll_sessions();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert!(!app.active_flow_canvas().is_running);
+    let card = app.active_flow_canvas().get_card(&cid).unwrap();
+    assert_eq!(card.status, CardStatus::Complete);
+    assert!(card.response.contains("REAL_FLOW_OK"), "Got: {}", card.response);
+}

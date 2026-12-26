@@ -30,8 +30,12 @@ pub use types::{
 impl VimaiApp {
     pub fn new(cwd: &Path) -> Result<Self> {
         let config_path = cwd.join("vimai.toml");
-        let config = ConfigManager::load(&config_path);
-        let persisted = load_state(cwd).unwrap_or_default();
+        let (config, config_warnings) = ConfigManager::load_with_diagnostics(&config_path);
+        let persisted = if config.state.load_state_file {
+            load_state(cwd).unwrap_or_default()
+        } else {
+            crate::state::PersistedState::default()
+        };
 
         let initial_sidebar_view = Self::resolve_initial_sidebar_view(
             &config.commands.pane1_left,
@@ -40,19 +44,31 @@ impl VimaiApp {
         );
 
         let mut sidebar_host = SidebarHost::new(cwd, &config);
+        sidebar_host.enable_async_io();
         let initial_view_cmds = sidebar_host.activate_view(&initial_sidebar_view);
 
-        let layout = persisted.layout.unwrap_or_else(|| LayoutNode::Split {
-            direction: SplitDirection::Horizontal,
-            ratio: DEFAULT_SPLIT_RATIO,
-            first: Box::new(LayoutNode::TabGroup {
-                active: 0,
-                panes: vec![PRIMARY_PANE_ID],
-            }),
-            second: Box::new(LayoutNode::TabGroup {
-                active: 0,
-                panes: vec![SECONDARY_PANE_ID],
-            }),
+        let has_secondary_pane = !config.commands.pane3_right_bottom.trim().is_empty()
+            || persisted.panes.contains_key(&SECONDARY_PANE_ID);
+        let layout = persisted.layout.unwrap_or_else(|| {
+            if has_secondary_pane {
+                LayoutNode::Split {
+                    direction: SplitDirection::Horizontal,
+                    ratio: DEFAULT_SPLIT_RATIO,
+                    first: Box::new(LayoutNode::TabGroup {
+                        active: 0,
+                        panes: vec![PRIMARY_PANE_ID],
+                    }),
+                    second: Box::new(LayoutNode::TabGroup {
+                        active: 0,
+                        panes: vec![SECONDARY_PANE_ID],
+                    }),
+                }
+            } else {
+                LayoutNode::TabGroup {
+                    active: 0,
+                    panes: vec![PRIMARY_PANE_ID],
+                }
+            }
         });
 
         let focused_id = persisted
@@ -79,7 +95,7 @@ impl VimaiApp {
             help_scroll_offset: 0,
             help_visible_height: std::cell::Cell::new(20),
             accessibility_help_visible_height: std::cell::Cell::new(15),
-            status_message: None,
+            status_message: (!config_warnings.is_empty()).then(|| config_warnings.join(" | ")),
             should_quit: false,
             next_pane_id: 4,
             workspace_roots,
@@ -107,6 +123,7 @@ impl VimaiApp {
             flow_canvas: crate::flow_canvas::AgentFlowCanvas::default(),
             custom_flow_canvas: crate::flow_canvas::AgentFlowCanvas::new_empty(),
             announcement_log: std::cell::RefCell::new(Vec::new()),
+            pending_terminal_alerts: std::cell::RefCell::new(Vec::new()),
         };
 
         if let Some(ref name) = persisted.workspace_name {
@@ -186,6 +203,10 @@ impl VimaiApp {
         }
 
         if self.sidebar_host.poll_events() {
+            let pending = self.sidebar_host.take_pending_commands();
+            for cmd in pending {
+                self.apply_sidebar_command(cmd);
+            }
             had_output = true;
         }
 

@@ -154,6 +154,20 @@ impl SidebarHost {
         }
         had_event
     }
+
+    pub fn enable_async_io(&mut self) {
+        for plugin in &mut self.plugins {
+            plugin.enable_async_io();
+        }
+    }
+
+    pub fn take_pending_commands(&mut self) -> Vec<SidebarCommand> {
+        let mut cmds = Vec::new();
+        for plugin in &mut self.plugins {
+            cmds.extend(plugin.take_pending_commands());
+        }
+        cmds
+    }
 }
 
 /// Adapts styled sidebar lines for High-Contrast AAA, Screen-Reader outline, and semantic role labels.

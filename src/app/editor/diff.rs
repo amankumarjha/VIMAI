@@ -98,25 +98,37 @@ impl VimaiApp {
             if !session.is_alive() || !Self::is_session_editor(session) {
                 None
             } else if Self::is_session_buffer_modified(session) {
-                Some((false, false))
+                Some((false, false, None))
             } else if !Self::is_editor_normal_mode(session) {
-                Some((true, false))
+                Some((true, false, None))
             } else if has_comparing {
-                let _ = session.write_bytes(b"\x1b:silent! checktime\r");
-                Some((false, true))
+                let err = session
+                    .write_bytes(b"\x1b:silent! checktime\r")
+                    .err()
+                    .map(|e| e.to_string());
+                Some((false, err.is_none(), err))
             } else if let Some(cmd) = diff_ex {
-                let _ = session.write_bytes(cmd.as_bytes());
-                Some((false, true))
+                let err = session
+                    .write_bytes(cmd.as_bytes())
+                    .err()
+                    .map(|e| e.to_string());
+                Some((false, err.is_none(), err))
             } else {
-                let _ = session.write_bytes(b"\x1b:silent! checktime\r");
-                Some((false, true))
+                let err = session
+                    .write_bytes(b"\x1b:silent! checktime\r")
+                    .err()
+                    .map(|e| e.to_string());
+                Some((false, err.is_none(), err))
             }
         } else {
             None
         };
 
-        if let Some((pending, reloaded)) = outcome {
+        if let Some((pending, reloaded, err)) = outcome {
             self.pending_editor_reload = pending;
+            if let Some(e) = err {
+                self.status_message = Some(format!("Failed to reload active file: {}", e));
+            }
             reloaded
         } else {
             false

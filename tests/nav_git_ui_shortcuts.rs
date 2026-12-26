@@ -97,7 +97,10 @@ fn test_nav_git_ui_cursor_clicks_on_actions() {
 
     // ── 1. Cursor Click on Stage All button (row 2) ───────────────────────────
     let click_stage = plugin.handle_click(2, &cfg);
-    assert!(click_stage.is_empty());
+    assert!(click_stage.iter().any(|c| matches!(
+        c,
+        vimai::plugins::SidebarCommand::SetStatus(msg) if msg.contains("Stage failed:")
+    )));
     assert_eq!(plugin.selected, 0);
 
     // ── 2. Cursor Click on Commit button (row 4) ──────────────────────────────

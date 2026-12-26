@@ -14,8 +14,19 @@ pub use operations::{
     generate_ai_commit_message, is_git_repo, query_branches, query_current_branch,
     query_git_status, query_staged_diff, resolve_ai_commit_endpoint, run_git_checkout,
     run_git_checkout_new_branch, run_git_commit, run_git_commit_with_result, run_git_push,
-    run_git_stage_all, run_git_unstage_all, AiCommitEndpoint, GitFileEntry,
+    run_git_stage_all, run_git_stage_all_checked, run_git_unstage_all, run_git_unstage_all_checked,
+    AiCommitEndpoint, GitFileEntry,
 };
+
+enum GitJobOutcome {
+    PushFinished(Result<String, String>),
+    AiCommitFinished {
+        repo: PathBuf,
+        result: Result<String, String>,
+        generated_message: Option<String>,
+        ai_unavailable_error: Option<String>,
+    },
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoSummary {
@@ -54,10 +65,16 @@ pub struct GitPlugin {
     pub last_known_index_mtime: Option<std::time::SystemTime>,
     pub last_known_head_mtime: Option<std::time::SystemTime>,
     pub last_known_head_content: Option<String>,
+    async_io: bool,
+    in_flight_job: Option<String>,
+    job_tx: std::sync::mpsc::Sender<GitJobOutcome>,
+    job_rx: std::sync::mpsc::Receiver<GitJobOutcome>,
+    pending_commands: Vec<SidebarCommand>,
 }
 
 impl GitPlugin {
     pub fn new(cwd: &Path) -> Self {
+        let (job_tx, job_rx) = std::sync::mpsc::channel();
         let mut plugin = Self {
             cwd: cwd.to_path_buf(),
             repo_roots: vec![cwd.to_path_buf()],
@@ -77,6 +94,11 @@ impl GitPlugin {
             last_known_index_mtime: None,
             last_known_head_mtime: None,
             last_known_head_content: None,
+            async_io: false,
+            in_flight_job: None,
+            job_tx,
+            job_rx,
+            pending_commands: Vec::new(),
         };
         plugin.refresh();
         plugin
@@ -279,6 +301,41 @@ impl GitPlugin {
             return Vec::new();
         };
 
+        if self.async_io {
+            if let Some(ref job) = self.in_flight_job {
+                return vec![SidebarCommand::SetStatus(format!(
+                    "Git operation already running ({})...",
+                    job
+                ))];
+            }
+            let tx = self.job_tx.clone();
+            let repo_bg = repo.clone();
+            self.in_flight_job = Some("AI commit".to_string());
+            std::thread::spawn(move || {
+                let outcome = match generate_ai_commit_message(&endpoint, &staged_diff) {
+                    Ok(generated) => {
+                        let res = run_git_commit_with_result(&repo_bg, &generated);
+                        GitJobOutcome::AiCommitFinished {
+                            repo: repo_bg,
+                            result: res,
+                            generated_message: Some(generated),
+                            ai_unavailable_error: None,
+                        }
+                    }
+                    Err(ai_err) => GitJobOutcome::AiCommitFinished {
+                        repo: repo_bg,
+                        result: Err(ai_err.clone()),
+                        generated_message: None,
+                        ai_unavailable_error: Some(ai_err),
+                    },
+                };
+                let _ = tx.send(outcome);
+            });
+            return vec![SidebarCommand::SetStatus(
+                "Generating AI commit message...".to_string(),
+            )];
+        }
+
         match generate_ai_commit_message(&endpoint, &staged_diff) {
             Ok(generated) => {
                 let res = run_git_commit_with_result(&repo, &generated);
@@ -350,6 +407,22 @@ impl GitPlugin {
         self.commit_mode = false;
         self.checkout_existing_mode = false;
         self.checkout_new_mode = false;
+        if self.async_io {
+            if let Some(ref job) = self.in_flight_job {
+                return vec![SidebarCommand::SetStatus(format!(
+                    "Git operation already running ({})...",
+                    job
+                ))];
+            }
+            let repo = self.active_repo().to_path_buf();
+            let tx = self.job_tx.clone();
+            self.in_flight_job = Some("push".to_string());
+            std::thread::spawn(move || {
+                let res = run_git_push(&repo);
+                let _ = tx.send(GitJobOutcome::PushFinished(res));
+            });
+            return vec![SidebarCommand::SetStatus("Pushing to remote...".to_string())];
+        }
         let res = self.push();
         self.refresh();
         match res {
@@ -405,12 +478,22 @@ impl SidebarPlugin for GitPlugin {
         let action_idx = index - offset;
         match action_idx {
             0 => {
-                self.stage_all();
-                Vec::new()
+                let repo = self.active_repo().to_path_buf();
+                let res = run_git_stage_all_checked(&repo);
+                self.refresh();
+                match res {
+                    Ok(()) => Vec::new(),
+                    Err(err) => vec![SidebarCommand::SetStatus(format!("Stage failed: {}", err))],
+                }
             }
             1 => {
-                self.unstage_all();
-                Vec::new()
+                let repo = self.active_repo().to_path_buf();
+                let res = run_git_unstage_all_checked(&repo);
+                self.refresh();
+                match res {
+                    Ok(()) => Vec::new(),
+                    Err(err) => vec![SidebarCommand::SetStatus(format!("Unstage failed: {}", err))],
+                }
             }
             2 => self.start_or_run_commit(config),
             3 => {
@@ -483,25 +566,92 @@ impl SidebarPlugin for GitPlugin {
         self.refresh();
     }
 
+    fn enable_async_io(&mut self) {
+        self.async_io = true;
+    }
+
+    fn take_pending_commands(&mut self) -> Vec<SidebarCommand> {
+        std::mem::take(&mut self.pending_commands)
+    }
+
     fn poll_events(&mut self) -> bool {
         let mut changed = false;
+        while let Ok(outcome) = self.job_rx.try_recv() {
+            self.in_flight_job = None;
+            changed = true;
+            match outcome {
+                GitJobOutcome::PushFinished(res) => {
+                    self.refresh();
+                    let msg = match res {
+                        Ok(ok_msg) => ok_msg,
+                        Err(err) => format!("Push failed: {}", err),
+                    };
+                    self.pending_commands.push(SidebarCommand::SetStatus(msg));
+                }
+                GitJobOutcome::AiCommitFinished {
+                    repo,
+                    result,
+                    generated_message,
+                    ai_unavailable_error,
+                } => {
+                    let same_repo = self.active_repo() == repo.as_path();
+                    self.refresh();
+                    if let Some(ai_err) = ai_unavailable_error {
+                        if same_repo {
+                            self.commit_mode = true;
+                        }
+                        self.pending_commands.push(SidebarCommand::SetStatus(format!(
+                            "AI unavailable ({}) — enter commit message",
+                            ai_err
+                        )));
+                    } else {
+                        match result {
+                            Ok(summary) => {
+                                if same_repo {
+                                    self.commit_mode = false;
+                                    self.commit_message.clear();
+                                }
+                                self.pending_commands.push(SidebarCommand::SetStatus(format!(
+                                    "AI committed: {}",
+                                    summary
+                                )));
+                            }
+                            Err(err) => {
+                                if same_repo {
+                                    if let Some(msg) = generated_message {
+                                        self.commit_message = msg;
+                                    }
+                                    self.commit_mode = true;
+                                }
+                                self.pending_commands.push(SidebarCommand::SetStatus(format!(
+                                    "Commit failed: {}",
+                                    err
+                                )));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let mut fs_changed = false;
         let repo = self.active_repo().to_path_buf();
         let index_path = repo.join(".git").join("index");
         if sync_mtime(&index_path, &mut self.last_known_index_mtime) {
-            changed = true;
+            fs_changed = true;
         }
         let head_path = repo.join(".git").join("HEAD");
         if sync_mtime(&head_path, &mut self.last_known_head_mtime) {
-            changed = true;
+            fs_changed = true;
         }
         if let Ok(content) = std::fs::read_to_string(&head_path) {
             if Some(&content) != self.last_known_head_content.as_ref() {
                 self.last_known_head_content = Some(content);
-                changed = true;
+                fs_changed = true;
             }
         }
-        if changed {
+        if fs_changed {
             self.refresh();
+            changed = true;
         }
         changed
     }

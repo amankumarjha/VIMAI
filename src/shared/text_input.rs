@@ -183,3 +183,15 @@ pub fn prompt_delete(text: &mut String, cursor: &mut usize) {
         }
     }
 }
+
+/// Returns a prefix of `s` at most `max_bytes` bytes long without splitting a UTF-8 code point.
+pub fn truncate_utf8(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}

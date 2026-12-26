@@ -91,12 +91,48 @@ pub fn query_git_status(cwd: &Path) -> Vec<GitFileEntry> {
     entries
 }
 
+pub fn run_git_stage_all_checked(cwd: &Path) -> Result<(), String> {
+    let out = Command::new("git")
+        .args(["add", "-A"])
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| format!("Failed to run git add: {}", e))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() {
+            "git add -A failed".to_string()
+        } else {
+            err
+        })
+    }
+}
+
 pub fn run_git_stage_all(cwd: &Path) {
-    let _ = Command::new("git").args(["add", "-A"]).current_dir(cwd).status();
+    let _ = run_git_stage_all_checked(cwd);
+}
+
+pub fn run_git_unstage_all_checked(cwd: &Path) -> Result<(), String> {
+    let out = Command::new("git")
+        .args(["reset"])
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| format!("Failed to run git reset: {}", e))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() {
+            "git reset failed".to_string()
+        } else {
+            err
+        })
+    }
 }
 
 pub fn run_git_unstage_all(cwd: &Path) {
-    let _ = Command::new("git").args(["reset"]).current_dir(cwd).status();
+    let _ = run_git_unstage_all_checked(cwd);
 }
 
 pub fn run_git_commit_with_result(cwd: &Path, message: &str) -> Result<String, String> {
@@ -142,6 +178,7 @@ pub struct AiCommitEndpoint {
     pub api_key: Option<String>,
     pub model: String,
     pub timeout_secs: u64,
+    pub use_thinking_model: bool,
 }
 
 fn lookup_binding_or_env(bindings: &HashMap<String, String>, key: &str) -> Option<String> {
@@ -183,7 +220,8 @@ pub fn resolve_ai_commit_endpoint(
         base_url,
         api_key,
         model,
-        timeout_secs: ai_cfg.timeout_secs.clamp(2, 30),
+        timeout_secs: ai_cfg.timeout_secs.clamp(2, 600),
+        use_thinking_model: ai_cfg.use_thinking_model,
     })
 }
 
@@ -215,11 +253,7 @@ pub fn query_staged_diff(cwd: &Path) -> String {
     } else {
         format!("{}\n\n{}", stat, patch)
     };
-    let mut end = combined.len().min(6000);
-    while end > 0 && !combined.is_char_boundary(end) {
-        end -= 1;
-    }
-    combined[..end].to_string()
+    crate::shared::truncate_utf8(&combined, 6000).to_string()
 }
 
 fn clean_ai_commit_message(raw: &str) -> Option<String> {
@@ -262,13 +296,17 @@ pub fn generate_ai_commit_message(
         "{}/chat/completions",
         endpoint.base_url.trim_end_matches('/')
     );
-    let payload = serde_json::json!({
+    let system_prompt = if endpoint.use_thinking_model {
+        "You write concise git commit messages. You may reason briefly inside <think>...</think>, then return only the commit message with a clear 1-line subject (<= 72 chars), conventional commits style when appropriate, no markdown fences, and no surrounding quotes."
+    } else {
+        "You write concise git commit messages. Return only the commit message with a clear 1-line subject (<= 72 chars), conventional commits style when appropriate, no markdown fences, and no surrounding quotes."
+    };
+    let mut payload = serde_json::json!({
         "model": endpoint.model,
-        "temperature": 0.2,
         "messages": [
             {
                 "role": "system",
-                "content": "You write concise git commit messages. Return only the commit message with a clear 1-line subject (<= 72 chars), conventional commits style when appropriate, no markdown fences, and no surrounding quotes."
+                "content": system_prompt
             },
             {
                 "role": "user",
@@ -276,6 +314,9 @@ pub fn generate_ai_commit_message(
             }
         ]
     });
+    if !endpoint.use_thinking_model {
+        payload["temperature"] = serde_json::json!(0.2);
+    }
     let body_bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
 
     let mut cmd = Command::new("curl");

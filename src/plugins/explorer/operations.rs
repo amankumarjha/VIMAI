@@ -1,9 +1,57 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::plugins::SidebarCommand;
 
 use super::tree::WORKSPACE_HEADER_PATH;
-use super::types::{DeletedItem, ExplorerPlugin, TreeItem};
+use super::types::{DeletedEntry, DeletedItem, ExplorerPlugin, TreeItem};
+
+fn snapshot_dir_entries(root: &Path, current: &Path, out: &mut Vec<DeletedEntry>) -> Result<(), String> {
+    let dir_entries = fs::read_dir(current)
+        .map_err(|e| format!("Failed to read '{}': {}", current.display(), e))?;
+    for entry_res in dir_entries {
+        let entry = entry_res
+            .map_err(|e| format!("Failed to inspect '{}': {}", current.display(), e))?;
+        let path = entry.path();
+        let rel_path = path
+            .strip_prefix(root)
+            .map_err(|e| format!("Invalid path '{}': {}", path.display(), e))?
+            .to_path_buf();
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("Failed to stat '{}': {}", path.display(), e))?;
+        if file_type.is_symlink() {
+            let target = fs::read_link(&path)
+                .map_err(|e| format!("Failed to read symlink '{}': {}", path.display(), e))?;
+            out.push(DeletedEntry {
+                rel_path,
+                is_dir: false,
+                content: None,
+                symlink_target: Some(target),
+            });
+        } else if file_type.is_dir() {
+            out.push(DeletedEntry {
+                rel_path,
+                is_dir: true,
+                content: None,
+                symlink_target: None,
+            });
+            snapshot_dir_entries(root, &path, out)?;
+        } else if file_type.is_file() {
+            let content = fs::read(&path)
+                .map_err(|e| format!("Failed to snapshot '{}': {}", path.display(), e))?;
+            out.push(DeletedEntry {
+                rel_path,
+                is_dir: false,
+                content: Some(content),
+                symlink_target: None,
+            });
+        }
+    }
+    Ok(())
+}
 
 fn is_auto_test_name(name: &str) -> bool {
     if let Some(rest) = name.strip_prefix("test-") {
@@ -54,11 +102,17 @@ impl ExplorerPlugin {
             }
             "delete" => {
                 self.delete_selected();
-                Vec::new()
+                self.last_error
+                    .take()
+                    .map(|err| vec![SidebarCommand::SetStatus(err)])
+                    .unwrap_or_default()
             }
             "restore" => {
                 self.restore_last_deleted();
-                Vec::new()
+                self.last_error
+                    .take()
+                    .map(|err| vec![SidebarCommand::SetStatus(err)])
+                    .unwrap_or_default()
             }
             "toggle-select" => self.toggle_select_file_at(self.selected),
             "clear-selection" => {
@@ -71,6 +125,7 @@ impl ExplorerPlugin {
     }
 
     pub fn delete_selected(&mut self) {
+        self.last_error = None;
         let ws_header = PathBuf::from(WORKSPACE_HEADER_PATH);
         let Some(item) = self.items.get(self.selected).cloned() else {
             return;
@@ -84,21 +139,54 @@ impl ExplorerPlugin {
             self.rebuild_tree();
             return;
         }
-        self.selected_files.retain(|p| p != &item.path);
         if item.is_dir {
-            let _ = fs::remove_dir_all(&item.path);
+            let mut entries = Vec::new();
+            if let Err(err) = snapshot_dir_entries(&item.path, &item.path, &mut entries) {
+                self.last_error = Some(err);
+                return;
+            }
+            if let Err(err) = fs::remove_dir_all(&item.path) {
+                self.last_error = Some(format!(
+                    "Failed to delete folder '{}': {}",
+                    item.path.display(),
+                    err
+                ));
+                return;
+            }
+            self.selected_files
+                .retain(|p| p != &item.path && !p.starts_with(&item.path));
             self.deleted_history.push(DeletedItem {
                 original_path: item.path,
                 is_dir: true,
                 content: None,
+                entries,
             });
         } else {
-            let content = fs::read(&item.path).ok();
-            let _ = fs::remove_file(&item.path);
+            let content = match fs::read(&item.path) {
+                Ok(bytes) => Some(bytes),
+                Err(err) => {
+                    self.last_error = Some(format!(
+                        "Failed to read '{}' before delete: {}",
+                        item.path.display(),
+                        err
+                    ));
+                    return;
+                }
+            };
+            if let Err(err) = fs::remove_file(&item.path) {
+                self.last_error = Some(format!(
+                    "Failed to delete file '{}': {}",
+                    item.path.display(),
+                    err
+                ));
+                return;
+            }
+            self.selected_files.retain(|p| p != &item.path);
             self.deleted_history.push(DeletedItem {
                 original_path: item.path,
                 is_dir: false,
                 content,
+                entries: Vec::new(),
             });
         }
         self.rebuild_tree();
@@ -134,25 +222,80 @@ impl ExplorerPlugin {
             let _ = fs::create_dir_all(&preview_dir);
             let filename = item.path.file_name().unwrap_or_default();
             let preview_file = preview_dir.join(filename);
-            let _ = fs::write(&preview_file, bytes);
-            preview_file
-        } else {
-            item.path.clone()
+            if fs::write(&preview_file, bytes).is_ok() {
+                return preview_file;
+            }
         }
+        item.path.clone()
     }
 
     pub fn restore_last_deleted(&mut self) {
-        if let Some(item) = self.deleted_history.pop() {
-            if item.is_dir {
-                let _ = fs::create_dir_all(&item.original_path);
-            } else if let Some(content) = item.content {
-                if let Some(parent) = item.original_path.parent() {
-                    let _ = fs::create_dir_all(parent);
-                }
-                let _ = fs::write(&item.original_path, content);
+        self.last_error = None;
+        let Some(item) = self.deleted_history.pop() else {
+            return;
+        };
+        let mut errors = Vec::new();
+        if item.is_dir {
+            if let Err(err) = fs::create_dir_all(&item.original_path) {
+                self.last_error = Some(format!(
+                    "Failed to restore folder '{}': {}",
+                    item.original_path.display(),
+                    err
+                ));
+                self.deleted_history.push(item);
+                return;
             }
-            self.rebuild_tree();
+            for entry in &item.entries {
+                let target = item.original_path.join(&entry.rel_path);
+                if entry.is_dir {
+                    if let Err(err) = fs::create_dir_all(&target) {
+                        errors.push(format!("{}: {}", target.display(), err));
+                    }
+                } else if let Some(ref link_target) = entry.symlink_target {
+                    if let Some(parent) = target.parent() {
+                        let _ = fs::create_dir_all(parent);
+                    }
+                    #[cfg(unix)]
+                    if let Err(err) = std::os::unix::fs::symlink(link_target, &target) {
+                        errors.push(format!("{}: {}", target.display(), err));
+                    }
+                    #[cfg(not(unix))]
+                    let _ = link_target;
+                } else if let Some(ref content) = entry.content {
+                    if let Some(parent) = target.parent() {
+                        let _ = fs::create_dir_all(parent);
+                    }
+                    if let Err(err) = fs::write(&target, content) {
+                        errors.push(format!("{}: {}", target.display(), err));
+                    }
+                }
+            }
+        } else if let Some(ref content) = item.content {
+            if let Some(parent) = item.original_path.parent() {
+                if let Err(err) = fs::create_dir_all(parent) {
+                    self.last_error = Some(format!(
+                        "Failed to create parent for '{}': {}",
+                        item.original_path.display(),
+                        err
+                    ));
+                    self.deleted_history.push(item);
+                    return;
+                }
+            }
+            if let Err(err) = fs::write(&item.original_path, content) {
+                self.last_error = Some(format!(
+                    "Failed to restore file '{}': {}",
+                    item.original_path.display(),
+                    err
+                ));
+                self.deleted_history.push(item);
+                return;
+            }
         }
+        if !errors.is_empty() {
+            self.last_error = Some(format!("Partial restore errors: {}", errors.join("; ")));
+        }
+        self.rebuild_tree();
     }
 
     pub fn target_directory_for_creation(&self) -> PathBuf {

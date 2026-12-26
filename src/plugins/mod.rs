@@ -126,6 +126,13 @@ pub trait SidebarPlugin: Send {
     fn poll_events(&mut self) -> bool {
         false
     }
+    fn enable_async_io(&mut self) {}
+    fn take_pending_commands(&mut self) -> Vec<SidebarCommand> {
+        Vec::new()
+    }
+    fn run_custom_flow_pipeline(&mut self, _file_path: Option<&Path>) -> Vec<SidebarCommand> {
+        Vec::new()
+    }
     fn custom_flow_canvas(&self) -> Option<&crate::flow_canvas::AgentFlowCanvas> {
         None
     }

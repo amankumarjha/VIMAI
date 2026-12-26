@@ -71,6 +71,11 @@ pub struct AiCoderPlugin {
     pub flow_rename_target: Option<String>,
     pub last_click_row: Option<usize>,
     pub last_click_time: Option<std::time::Instant>,
+    async_io: bool,
+    in_flight_flow_run: bool,
+    flow_job_tx: std::sync::mpsc::Sender<custom_flow::FlowExecutionOutcome>,
+    flow_job_rx: std::sync::mpsc::Receiver<custom_flow::FlowExecutionOutcome>,
+    pending_commands: Vec<SidebarCommand>,
 }
 
 impl AiCoderPlugin {
@@ -84,6 +89,7 @@ impl AiCoderPlugin {
         } else {
             2
         };
+        let (flow_job_tx, flow_job_rx) = std::sync::mpsc::channel();
 
         Self {
             cwd: cwd.to_path_buf(),
@@ -107,7 +113,67 @@ impl AiCoderPlugin {
             flow_rename_target: None,
             last_click_row: None,
             last_click_time: None,
+            async_io: false,
+            in_flight_flow_run: false,
+            flow_job_tx,
+            flow_job_rx,
+            pending_commands: Vec::new(),
         }
+    }
+
+    pub(super) fn trigger_custom_flow_execution(
+        &mut self,
+        file_path: Option<&Path>,
+    ) -> Vec<SidebarCommand> {
+        if self.custom_flow_workflow.canvas.cards.is_empty() {
+            let msg = "Canvas is blank. Add cards with <n> first.".to_string();
+            self.custom_flow_workflow.status = msg.clone();
+            self.status = msg.clone();
+            return vec![SidebarCommand::SetStatus(msg)];
+        }
+        if !self.async_io {
+            self.custom_flow_workflow
+                .execute_pipeline(&self.client, file_path);
+            self.status = "Add Flow Pipeline Executed ✓".to_string();
+            if let Some(ref res) = self.custom_flow_workflow.last_execution_result {
+                self.set_response(res.clone());
+            }
+            return vec![
+                SidebarCommand::OpenCustomFlowCanvas,
+                SidebarCommand::SetStatus("AI Coder: Add Flow pipeline executed.".to_string()),
+            ];
+        }
+        if self.in_flight_flow_run {
+            return vec![SidebarCommand::SetStatus(
+                "Flow execution already running...".to_string(),
+            )];
+        }
+        self.custom_flow_workflow.canvas.start_pipeline();
+        self.custom_flow_workflow.status = "Running pipeline...".to_string();
+        self.status = "Running Flow...".to_string();
+        let flow_filename = self.custom_flow_workflow.current_flow_filename.clone();
+        let cards = self.custom_flow_workflow.canvas.cards.clone();
+        let edges = self.custom_flow_workflow.canvas.edges.clone();
+        let cwd = self.custom_flow_workflow.cwd.clone();
+        let openai = self.client.clone();
+        let target_file = file_path.map(Path::to_path_buf);
+        let tx = self.flow_job_tx.clone();
+        self.in_flight_flow_run = true;
+        std::thread::spawn(move || {
+            let outcome = custom_flow::execute_graph_snapshot(
+                flow_filename,
+                cards,
+                edges,
+                cwd,
+                openai,
+                target_file,
+            );
+            let _ = tx.send(outcome);
+        });
+        vec![
+            SidebarCommand::OpenCustomFlowCanvas,
+            SidebarCommand::SetStatus("Flow execution started...".to_string()),
+        ]
     }
 
     fn selected_prompt_row(&self, text: &str, cursor: usize) -> usize {
@@ -293,7 +359,41 @@ impl SidebarPlugin for AiCoderPlugin {
         self.active_file = path.map(|p| p.to_path_buf());
     }
 
+    fn enable_async_io(&mut self) {
+        self.async_io = true;
+    }
+
+    fn take_pending_commands(&mut self) -> Vec<SidebarCommand> {
+        std::mem::take(&mut self.pending_commands)
+    }
+
+    fn run_custom_flow_pipeline(&mut self, file_path: Option<&Path>) -> Vec<SidebarCommand> {
+        self.trigger_custom_flow_execution(file_path)
+    }
+
     fn poll_events(&mut self) -> bool {
-        false
+        let mut changed = false;
+        while let Ok(outcome) = self.flow_job_rx.try_recv() {
+            self.in_flight_flow_run = false;
+            changed = true;
+            if outcome.flow_filename == self.custom_flow_workflow.current_flow_filename {
+                self.custom_flow_workflow.canvas.cards = outcome.cards;
+                self.custom_flow_workflow.canvas.edges = outcome.edges;
+                self.custom_flow_workflow.canvas.is_running = false;
+                self.custom_flow_workflow.last_execution_result = Some(outcome.last_result.clone());
+                self.custom_flow_workflow.status = "Pipeline Executed Successfully".to_string();
+                self.status = "Add Flow Pipeline Executed ✓".to_string();
+                self.set_response(outcome.last_result);
+                self.custom_flow_workflow.autosave();
+                self.pending_commands.push(SidebarCommand::SetStatus(
+                    "AI Coder: Add Flow pipeline executed.".to_string(),
+                ));
+            } else {
+                self.pending_commands.push(SidebarCommand::SetStatus(
+                    "Background flow finished (switched to another flow).".to_string(),
+                ));
+            }
+        }
+        changed
     }
 }

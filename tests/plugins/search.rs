@@ -236,4 +236,42 @@ fn search_plugin_replace_updates_files_and_returns_status() {
     assert!(plugin.results.is_empty());
 }
 
+#[test]
+fn search_plugin_async_replace_completes_via_poll_events() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    use vimai::config::Config;
+    use vimai::plugins::SidebarCommand;
+
+    let dir = tempdir().unwrap();
+    let f1 = dir.path().join("sample.rs");
+    fs::write(&f1, "let alpha = alpha;\n").unwrap();
+
+    let cfg = Config::default();
+    let mut plugin = SearchPlugin::new(dir.path());
+    plugin.enable_async_io();
+    plugin.query = "alpha".to_string();
+    plugin.replacement = "beta".to_string();
+    plugin.selected = 1;
+
+    let cmds = plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg);
+    assert!(cmds.iter().any(|c| matches!(c, SidebarCommand::SetStatus(m) if m.contains("background"))));
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut pending = Vec::new();
+    while std::time::Instant::now() < deadline {
+        if plugin.poll_events() {
+            pending = plugin.take_pending_commands();
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert!(pending.iter().any(|c| matches!(
+        c,
+        SidebarCommand::SetStatus(m) if m.contains("Replaced 2 occurrence(s) in 1 file(s)")
+    )));
+    assert_eq!(fs::read_to_string(&f1).unwrap(), "let beta = beta;\n");
+    assert!(plugin.results.is_empty());
+}
+
 

@@ -94,6 +94,7 @@ pub struct VimaiApp {
     pub flow_canvas: crate::flow_canvas::AgentFlowCanvas,
     pub custom_flow_canvas: crate::flow_canvas::AgentFlowCanvas,
     pub announcement_log: RefCell<Vec<String>>,
+    pub pending_terminal_alerts: RefCell<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
