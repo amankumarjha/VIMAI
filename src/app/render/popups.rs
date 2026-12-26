@@ -4,7 +4,7 @@ use ratatui::{
     layout::{Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Clear, Paragraph, Wrap},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
@@ -162,7 +162,8 @@ impl VimaiApp {
         modal_info_fg: Color,
         theme: &UiTheme,
     ) -> Option<Position> {
-        let popup_rect = centered_rect(66, 10, size);
+        let target_w = if size.width >= 220 { 80 } else { 66 };
+        let popup_rect = centered_rect(target_w, 10, size);
         let title = if self.rename_popup.is_dir {
             self.with_a11y_role("DIALOG", "Rename Folder [DIR]")
         } else {
@@ -204,7 +205,12 @@ impl VimaiApp {
 
         let popup_block = self.build_modal_block(title, theme.fg_focus, theme);
         f.render_widget(Clear, popup_rect);
-        f.render_widget(Paragraph::new(popup_lines).block(popup_block), popup_rect);
+        f.render_widget(
+            Paragraph::new(popup_lines)
+                .block(popup_block)
+                .wrap(Wrap { trim: false }),
+            popup_rect,
+        );
         Self::popup_input_cursor_pos(popup_rect, 3, &self.rename_popup.input)
     }
 
@@ -220,7 +226,9 @@ impl VimaiApp {
         theme: &UiTheme,
     ) -> Option<Position> {
         let modal_info_fg = if theme.high_contrast { theme.fg_focus } else { theme.fg_accent };
-        let popup_rect = centered_rect(72, 16, size);
+        let target_w = if size.width >= 220 { 96 } else { 72 };
+        let target_h = if size.height >= 40 { 22 } else { 16 };
+        let popup_rect = centered_rect(target_w, target_h, size);
         let total_sugg = filtered.len();
         let max_visible = popup_rect.height.saturating_sub(7).max(1) as usize;
         let scroll = compute_scroll_window(selected_index, total_sugg, max_visible);
@@ -322,7 +330,12 @@ impl VimaiApp {
 
         let popup_block = self.build_modal_block(spec.title.clone(), spec.border_fg, theme);
         f.render_widget(Clear, popup_rect);
-        f.render_widget(Paragraph::new(popup_lines).block(popup_block), popup_rect);
+        f.render_widget(
+            Paragraph::new(popup_lines)
+                .block(popup_block)
+                .wrap(Wrap { trim: false }),
+            popup_rect,
+        );
         Self::popup_input_cursor_pos(popup_rect, 1, input)
     }
 }

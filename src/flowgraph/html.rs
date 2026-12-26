@@ -55,6 +55,20 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
   .link-item { display: block; width: 100%; text-align: left; margin-bottom: 4px; padding: 4px 7px; font-size: 11px; }
   .link-item small { color: var(--muted); display: block; }
   .muted { color: var(--muted); }
+  @media (min-width: 2200px) {
+    aside { width: 440px; max-width: 26vw; }
+    header { padding: 12px 20px; }
+  }
+  @media (max-width: 760px) {
+    header { padding: 8px 10px; gap: 6px; }
+    header h1 { width: 100%; font-size: 13px; }
+    input[type=search] { flex: 1 1 100%; min-width: 0; font-size: 16px; }
+    button { min-height: 36px; padding: 6px 10px; }
+    .stats { margin-left: 0; width: 100%; }
+    main { flex-direction: column; }
+    #stage { flex: 1 1 54%; min-height: 40vh; touch-action: none; }
+    aside { width: 100%; max-width: none; max-height: 44vh; border-left: none; border-top: 1px solid var(--border); padding: 10px 12px; }
+  }
 </style>
 </head>
 <body>
@@ -66,6 +80,7 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
   <button data-filter="exit">Exitpoints</button>
   <button id="zoomIn">+</button>
   <button id="zoomOut">-</button>
+  <button id="fit">Fit</button>
   <button id="reset">Reset</button>
   <span class="stats" id="stats"></span>
 </header>
@@ -197,10 +212,27 @@ function selectNode(id) {
   render();
 }
 
+function fitView() {
+  if (!graph.nodes.length) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const pt of pos.values()) {
+    minX = Math.min(minX, pt.x); minY = Math.min(minY, pt.y);
+    maxX = Math.max(maxX, pt.x + nodeW); maxY = Math.max(maxY, pt.y + nodeH);
+  }
+  const rect = stage.getBoundingClientRect();
+  const w = Math.max(rect.width, 1), h = Math.max(rect.height, 1);
+  const pad = window.innerWidth <= 760 ? 20 : 48;
+  const k = Math.min(1.6, Math.max(0.2, Math.min((w - pad) / Math.max(maxX - minX, 1), (h - pad) / Math.max(maxY - minY, 1))));
+  view = { k, x: (w - (maxX - minX) * k) / 2 - minX * k, y: (h - (maxY - minY) * k) / 2 - minY * k };
+  applyView();
+}
 let dragging = null;
 stage.addEventListener('mousedown', e => { dragging = { x: e.clientX - view.x, y: e.clientY - view.y }; stage.classList.add('grabbing'); });
 window.addEventListener('mousemove', e => { if (!dragging) return; view.x = e.clientX - dragging.x; view.y = e.clientY - dragging.y; applyView(); });
 window.addEventListener('mouseup', () => { dragging = null; stage.classList.remove('grabbing'); });
+stage.addEventListener('touchstart', e => { if (e.touches.length === 1) { const t = e.touches[0]; dragging = { x: t.clientX - view.x, y: t.clientY - view.y }; } }, { passive: true });
+stage.addEventListener('touchmove', e => { if (!dragging || e.touches.length !== 1) return; const t = e.touches[0]; view.x = t.clientX - dragging.x; view.y = t.clientY - dragging.y; applyView(); }, { passive: true });
+stage.addEventListener('touchend', () => { dragging = null; });
 stage.addEventListener('wheel', e => { e.preventDefault(); view.k = Math.min(2.5, Math.max(0.2, view.k * (e.deltaY < 0 ? 1.12 : 0.89))); applyView(); }, { passive: false });
 document.getElementById('search').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); render(); });
 document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
@@ -210,8 +242,11 @@ document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('clic
 }));
 document.getElementById('zoomIn').addEventListener('click', () => { view.k = Math.min(2.5, view.k * 1.2); applyView(); });
 document.getElementById('zoomOut').addEventListener('click', () => { view.k = Math.max(0.2, view.k * 0.83); applyView(); });
-document.getElementById('reset').addEventListener('click', () => { view = { x: 0, y: 0, k: 0.9 }; selectedId = null; render(); });
+document.getElementById('fit').addEventListener('click', fitView);
+document.getElementById('reset').addEventListener('click', () => { selectedId = null; render(); fitView(); });
+window.addEventListener('resize', fitView);
 render();
+fitView();
 if (graph.entrypoints.length) selectNode(graph.entrypoints[0]);
 </script>
 </body>

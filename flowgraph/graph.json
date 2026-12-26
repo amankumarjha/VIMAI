@@ -1,6 +1,6 @@
 {
   "root": "VIMAI",
-  "generated_at_utc": "2026-12-26T15:24:04.442845592+00:00",
+  "generated_at_utc": "2026-12-26T16:13:59.405949024+00:00",
   "entrypoints": [
     "src/lib.rs",
     "src/main.rs"
@@ -20,6 +20,42 @@
     "src/ui/icons.rs"
   ],
   "nodes": [
+    {
+      "id": "src/agents.rs",
+      "label": "agents.rs",
+      "file": "src/agents.rs",
+      "language": "rust",
+      "functions": [
+        "parse_frontmatter",
+        "builtin_agents",
+        "list_agents",
+        "list_skills",
+        "run_subagent"
+      ],
+      "variables": [],
+      "types": [
+        "AgentDef",
+        "SkillDef",
+        "SubagentRunResult"
+      ],
+      "imports": [
+        "crate::hooks::"
+      ],
+      "incoming": [
+        "src/app/commands.rs",
+        "src/lib.rs"
+      ],
+      "outgoing": [
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs",
+        "src/session.rs"
+      ],
+      "is_entrypoint": false,
+      "is_exitpoint": false,
+      "entry_reason": null,
+      "exit_reason": null,
+      "lines": 236
+    },
     {
       "id": "src/app/accessibility.rs",
       "label": "accessibility.rs",
@@ -74,9 +110,9 @@
         "src/app/types.rs",
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/engine/cards.rs",
+        "src/hooks.rs",
         "src/layout/tree.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/ui/contrast.rs"
       ],
@@ -100,7 +136,8 @@
         "remove_folders_from_workspace",
         "remove_folder_from_workspace",
         "apply_sidebar_command",
-        "run_command_in_terminal"
+        "run_command_in_terminal",
+        "inspect_extensions"
       ],
       "variables": [],
       "types": [],
@@ -120,6 +157,7 @@
         "src/plugins/command_palette/mod.rs"
       ],
       "outgoing": [
+        "src/agents.rs",
         "src/app/accessibility.rs",
         "src/app/editor/diff.rs",
         "src/app/editor/mod.rs",
@@ -136,12 +174,13 @@
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/engine/pipeline.rs",
         "src/flowgraph/mod.rs",
+        "src/hooks.rs",
         "src/layout/mod.rs",
         "src/layout/tree.rs",
         "src/layout/types.rs",
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs",
         "src/plugins/host.rs",
         "src/plugins/mod.rs",
@@ -153,7 +192,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 338
+      "lines": 375
     },
     {
       "id": "src/app/editor/diff.rs",
@@ -192,7 +231,6 @@
         "src/app/types.rs",
         "src/flow_canvas/loop_container/scaling.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/session.rs",
         "src/swap_file.rs",
@@ -261,7 +299,6 @@
         "src/layout/mod.rs",
         "src/layout/tree.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/session.rs",
         "src/watcher.rs"
@@ -345,7 +382,6 @@
         "src/app/types.rs",
         "src/flow_canvas/loop_container/scaling.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/session.rs"
       ],
       "is_entrypoint": false,
@@ -386,8 +422,8 @@
         "src/app/types.rs",
         "src/config/types.rs",
         "src/flow_canvas/engine/editing.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/session.rs",
         "src/watcher.rs"
@@ -460,9 +496,9 @@
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/mod.rs",
         "src/flowgraph/mod.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/custom_flow/persistence.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs",
         "src/plugins/host.rs"
       ],
@@ -563,7 +599,6 @@
         "src/flow_canvas/engine/cards.rs",
         "src/input.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/session.rs"
       ],
@@ -606,7 +641,6 @@
         "src/input.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/mod.rs",
         "src/shared/text_input.rs",
         "src/ui/layout_helpers.rs",
@@ -703,7 +737,6 @@
         "src/config/types.rs",
         "src/layout/tree.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/contrast.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -777,7 +810,6 @@
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/loop_container/scaling.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/icons.rs",
         "src/ui/mod.rs",
         "src/ui/text.rs",
@@ -795,6 +827,7 @@
       "file": "src/app/labels/routing.rs",
       "language": "rust",
       "functions": [
+        "from_width",
         "builtin_plugin_ids",
         "resolve_startup_commands",
         "resolve_initial_sidebar_view",
@@ -805,10 +838,16 @@
         "pane_name_by_id",
         "layout_height",
         "compute_body_layout",
+        "viewport_class",
         "compute_body_layout_with_width"
       ],
-      "variables": [],
-      "types": [],
+      "variables": [
+        "MOBILE_MAX_WIDTH",
+        "ULTRAWIDE_MIN_WIDTH"
+      ],
+      "types": [
+        "ViewportClass"
+      ],
       "imports": [
         "super::super::types::"
       ],
@@ -816,6 +855,7 @@
         "src/app/accessibility.rs",
         "src/app/editor/mod.rs",
         "src/app/labels/mod.rs",
+        "src/app/labels/status.rs",
         "src/app/mod.rs",
         "src/app/panes/mod.rs"
       ],
@@ -823,14 +863,14 @@
         "src/app/panes/mod.rs",
         "src/app/types.rs",
         "src/flow_canvas/loop_container/scaling.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 165
+      "lines": 230
     },
     {
       "id": "src/app/labels/status.rs",
@@ -841,14 +881,16 @@
         "build_shortcut_help_lines",
         "status_bar_items",
         "build_status_bar_content",
-        "build_status_bar_line"
+        "build_status_bar_line",
+        "build_status_bar_line_for_width"
       ],
       "variables": [],
       "types": [],
       "imports": [
         "crate::config::Config",
         "crate::ui::",
-        "super::super::types::VimaiApp"
+        "super::super::types::VimaiApp",
+        "super::routing::ViewportClass"
       ],
       "incoming": [
         "src/app/labels/mod.rs",
@@ -858,13 +900,13 @@
       ],
       "outgoing": [
         "src/app/flow_mode.rs",
+        "src/app/labels/routing.rs",
         "src/app/panes/layout_ops.rs",
         "src/app/types.rs",
         "src/config/mod.rs",
         "src/config/types.rs",
         "src/flow_canvas/card/kinds.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/session.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -873,7 +915,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 187
+      "lines": 222
     },
     {
       "id": "src/app/labels/toolbar.rs",
@@ -971,7 +1013,6 @@
         "src/layout/mod.rs",
         "src/layout/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/operations.rs",
         "src/plugins/host.rs",
         "src/plugins/mod.rs",
@@ -983,7 +1024,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 216
+      "lines": 217
     },
     {
       "id": "src/app/mouse.rs",
@@ -1069,10 +1110,10 @@
         "src/config/types.rs",
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/engine/viewport.rs",
+        "src/hooks.rs",
         "src/layout/tree.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
@@ -1123,7 +1164,6 @@
         "src/layout/tree.rs",
         "src/layout/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/session.rs"
       ],
       "is_entrypoint": false,
@@ -1187,11 +1227,11 @@
         "src/config/mod.rs",
         "src/config/types.rs",
         "src/flow_canvas/engine/cards.rs",
+        "src/hooks.rs",
         "src/layout/mod.rs",
         "src/layout/rects.rs",
         "src/layout/tree.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/session.rs",
         "src/state.rs"
@@ -1277,7 +1317,6 @@
         "src/app/popups/suggestions.rs",
         "src/app/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/fs_walk.rs",
         "src/shared/mod.rs"
       ],
@@ -1332,7 +1371,6 @@
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/loop_container/scaling.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs"
       ],
       "is_entrypoint": false,
@@ -1401,7 +1439,6 @@
         "src/app/accessibility.rs",
         "src/app/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/session.rs",
         "src/watcher.rs"
@@ -1439,8 +1476,7 @@
       ],
       "outgoing": [
         "src/flow_canvas/loop_container/scaling.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -1475,7 +1511,6 @@
         "src/app/render/popups.rs",
         "src/app/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -1484,7 +1519,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 160
+      "lines": 169
     },
     {
       "id": "src/app/render/mod.rs",
@@ -1519,7 +1554,6 @@
         "src/app/types.rs",
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/host.rs",
         "src/ui/contrast.rs",
         "src/ui/mod.rs",
@@ -1601,7 +1635,6 @@
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -1610,7 +1643,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 328
+      "lines": 341
     },
     {
       "id": "src/app/types.rs",
@@ -1737,6 +1770,7 @@
         "src/app/panes/layout_ops.rs",
         "src/config/types.rs",
         "src/flow_canvas/card/kinds.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs",
@@ -2171,7 +2205,6 @@
         "src/flow_canvas/edge.rs",
         "src/flow_canvas/loop_container/scaling.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/icons.rs"
       ],
       "is_entrypoint": false,
@@ -2388,8 +2421,7 @@
         "src/flow_canvas/engine/link_popup.rs",
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/engine/viewport.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2426,8 +2458,8 @@
       "outgoing": [
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/engine/mod.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2469,6 +2501,7 @@
         "src/flow_canvas/engine/pipeline.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/engine/viewport.rs",
+        "src/hooks.rs",
         "src/shared/text_input.rs"
       ],
       "is_entrypoint": false,
@@ -2513,9 +2546,9 @@
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/engine/viewport.rs",
         "src/flow_canvas/loop_container/scaling.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/ops.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/mod.rs",
         "src/shared/text_input.rs"
       ],
@@ -2569,8 +2602,7 @@
         "src/flow_canvas/engine/linking.rs",
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/engine/types.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2627,8 +2659,7 @@
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/loop_container/graph.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2676,7 +2707,6 @@
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/loop_container/graph.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/icons.rs"
       ],
       "is_entrypoint": false,
@@ -2770,8 +2800,7 @@
         "src/flow_canvas/engine/tick.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/engine/viewport.rs",
-        "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/openai/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2812,7 +2841,8 @@
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/engine/viewport.rs",
-        "src/flow_canvas/loop_container/scaling.rs"
+        "src/flow_canvas/loop_container/scaling.rs",
+        "src/hooks.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2849,8 +2879,8 @@
         "src/flow_canvas/engine/cards.rs",
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/engine/viewport.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -2903,7 +2933,6 @@
         "src/flow_canvas/loop_container/graph.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/text_input.rs"
       ],
       "is_entrypoint": false,
@@ -3069,7 +3098,6 @@
         "src/flow_canvas/loop_container/layout.rs",
         "src/flow_canvas/loop_container/scaling.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/text_input.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs"
@@ -3121,8 +3149,8 @@
         "src/flow_canvas/engine/cards.rs",
         "src/flow_canvas/engine/linking.rs",
         "src/flow_canvas/loop_container/scaling.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -3158,8 +3186,8 @@
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/loop_container/graph.rs",
         "src/flow_canvas/loop_container/scaling.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -3198,8 +3226,8 @@
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/loop_container/grid.rs",
         "src/flow_canvas/loop_container/scaling.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -3288,8 +3316,7 @@
         "src/flow_canvas/card/model.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/loop_container/layout.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -3362,8 +3389,8 @@
         "src/flow_canvas/card/model.rs",
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/render/mod.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -3410,7 +3437,6 @@
         "src/flow_canvas/render/loop_overlay.rs",
         "src/flow_canvas/render/mod.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs"
       ],
@@ -3447,7 +3473,6 @@
         "src/flow_canvas/engine/viewport.rs",
         "src/flow_canvas/render/mod.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/text_input.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
@@ -3488,7 +3513,6 @@
         "src/flow_canvas/engine/tick.rs",
         "src/flow_canvas/render/mod.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs"
       ],
@@ -3523,8 +3547,8 @@
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/render/mod.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -3567,8 +3591,8 @@
         "src/flow_canvas/render/card_frame.rs",
         "src/flow_canvas/render/edges.rs",
         "src/flow_canvas/render/mod.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs"
       ],
@@ -3643,7 +3667,6 @@
         "src/flow_canvas/render/loop_overlay.rs",
         "src/flow_canvas/render/status_panel.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -3682,8 +3705,8 @@
         "src/flow_canvas/engine/linking.rs",
         "src/flow_canvas/engine/mod.rs",
         "src/flow_canvas/render/mod.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
         "src/ui/theme.rs"
@@ -3736,7 +3759,11 @@
         "other",
         "syms",
         "n",
-        "badges"
+        "badges",
+        "rect",
+        "w",
+        "pad",
+        "k"
       ],
       "types": [],
       "imports": [
@@ -3748,13 +3775,14 @@
       "outgoing": [
         "src/flow_canvas/card/kinds.rs",
         "src/flow_canvas/engine/types.rs",
-        "src/flowgraph/mod.rs"
+        "src/flowgraph/mod.rs",
+        "src/session.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 219
+      "lines": 254
     },
     {
       "id": "src/flowgraph/mod.rs",
@@ -3830,8 +3858,8 @@
         "src/flow_canvas/engine/cards.rs",
         "src/flow_canvas/engine/mod.rs",
         "src/flowgraph/html.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/fs_walk.rs",
         "src/shared/mod.rs"
       ],
@@ -3847,29 +3875,79 @@
       "file": "src/hooks.rs",
       "language": "rust",
       "functions": [
+        "as_str",
+        "default_cmd_type",
+        "empty",
+        "load_claude_hooks",
+        "matcher_matches",
+        "run_single_command",
+        "apply_hook_json",
+        "run_hook_event",
         "run_post_prompt_hooks_sync",
         "spawn_post_prompt_hooks"
       ],
       "variables": [],
       "types": [
+        "HookEvent",
+        "HookCommand",
+        "HookMatcherGroup",
+        "ClaudeSettingsFile",
+        "HookContext",
         "HookOutcome"
       ],
       "imports": [],
       "incoming": [
+        "src/agents.rs",
+        "src/app/accessibility.rs",
+        "src/app/commands.rs",
+        "src/app/editor/state.rs",
+        "src/app/flow_mode.rs",
+        "src/app/labels/routing.rs",
+        "src/app/panes/clicks.rs",
+        "src/app/panes/mod.rs",
+        "src/config/loader.rs",
+        "src/flow_canvas/engine/files.rs",
+        "src/flow_canvas/engine/hit_test.rs",
+        "src/flow_canvas/engine/keyboard.rs",
+        "src/flow_canvas/engine/mouse.rs",
+        "src/flow_canvas/engine/navigation.rs",
+        "src/flow_canvas/loop_container/graph.rs",
+        "src/flow_canvas/loop_container/grid.rs",
+        "src/flow_canvas/loop_container/layout.rs",
+        "src/flow_canvas/render/card_body.rs",
+        "src/flow_canvas/render/link_popup.rs",
+        "src/flow_canvas/render/loop_overlay.rs",
+        "src/flow_canvas/render/status_panel.rs",
+        "src/flowgraph/mod.rs",
         "src/lib.rs",
-        "src/plugins/aicoder/mod.rs"
+        "src/mcp_config.rs",
+        "src/plugins/aicoder/custom_flow/render_plain.rs",
+        "src/plugins/aicoder/custom_flow/render_styled.rs",
+        "src/plugins/aicoder/custom_flow/runner.rs",
+        "src/plugins/aicoder/mod.rs",
+        "src/plugins/aicoder/navigation.rs",
+        "src/plugins/aicoder/render_plain.rs",
+        "src/plugins/aicoder/render_styled.rs",
+        "src/plugins/explorer/render.rs",
+        "src/plugins/explorer/tree.rs",
+        "src/plugins/git/operations.rs",
+        "src/plugins/git/render.rs",
+        "src/plugins/layout.rs",
+        "src/plugins/search/render.rs",
+        "src/state.rs",
+        "src/ui/layout_helpers.rs"
       ],
       "outgoing": [
         "src/flowgraph/mod.rs",
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/session.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 83
+      "lines": 349
     },
     {
       "id": "src/input.rs",
@@ -3904,7 +3982,6 @@
       ],
       "outgoing": [
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/text_input.rs"
       ],
       "is_entrypoint": false,
@@ -4013,7 +4090,6 @@
       "outgoing": [
         "src/layout/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/session.rs"
       ],
       "is_entrypoint": false,
@@ -4069,6 +4145,7 @@
       "variables": [],
       "types": [],
       "imports": [
+        "mod::agents",
         "mod::app",
         "mod::flowgraph",
         "mod::config",
@@ -4076,6 +4153,7 @@
         "mod::hooks",
         "mod::input",
         "mod::layout",
+        "mod::mcp_config",
         "mod::pid",
         "mod::plugins",
         "mod::session",
@@ -4087,6 +4165,7 @@
       ],
       "incoming": [],
       "outgoing": [
+        "src/agents.rs",
         "src/app/mod.rs",
         "src/app/types.rs",
         "src/config/loader.rs",
@@ -4098,6 +4177,7 @@
         "src/input.rs",
         "src/layout/mod.rs",
         "src/layout/types.rs",
+        "src/mcp_config.rs",
         "src/pid.rs",
         "src/plugins/host.rs",
         "src/plugins/mod.rs",
@@ -4112,7 +4192,7 @@
       "is_exitpoint": false,
       "entry_reason": "package/module root",
       "exit_reason": null,
-      "lines": 24
+      "lines": 26
     },
     {
       "id": "src/main.rs",
@@ -4147,6 +4227,53 @@
       "is_exitpoint": true,
       "entry_reason": "defines main entrypoint",
       "exit_reason": "I/O, server, or process exit sink",
+      "lines": 198
+    },
+    {
+      "id": "src/mcp_config.rs",
+      "label": "mcp_config.rs",
+      "file": "src/mcp_config.rs",
+      "language": "rust",
+      "functions": [
+        "load_mcp_servers",
+        "open",
+        "send",
+        "request",
+        "drop",
+        "list_mcp_tools",
+        "call_mcp_tool_with_hooks"
+      ],
+      "variables": [],
+      "types": [
+        "McpServerSpec",
+        "McpJsonFile",
+        "McpToolInfo",
+        "StdioSession"
+      ],
+      "imports": [
+        "crate::hooks::"
+      ],
+      "incoming": [
+        "src/app/commands.rs",
+        "src/hooks.rs",
+        "src/lib.rs",
+        "src/plugins/aicoder/add_feature/pipeline.rs",
+        "src/plugins/aicoder/mod.rs",
+        "src/plugins/aicoder/openai/mod.rs",
+        "src/plugins/aicoder/prompts.rs",
+        "src/plugins/git/mod.rs",
+        "src/plugins/git/operations.rs",
+        "src/plugins/search/mod.rs",
+        "src/session.rs"
+      ],
+      "outgoing": [
+        "src/hooks.rs",
+        "src/session.rs"
+      ],
+      "is_entrypoint": false,
+      "is_exitpoint": false,
+      "entry_reason": null,
+      "exit_reason": null,
       "lines": 198
     },
     {
@@ -4284,6 +4411,7 @@
         "super::openai::DummyOpenAiClient"
       ],
       "incoming": [
+        "src/agents.rs",
         "src/app/accessibility.rs",
         "src/app/commands.rs",
         "src/app/editor/diff.rs",
@@ -4398,7 +4526,6 @@
         "src/plugins/aicoder/add_feature/render_styled.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs"
       ],
       "is_entrypoint": false,
@@ -4425,6 +4552,7 @@
         "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "outgoing": [
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
         "src/plugins/aicoder/openai/mod.rs",
@@ -4464,7 +4592,6 @@
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/prompt_cursor.rs",
         "src/ui/text.rs"
       ],
@@ -4503,7 +4630,6 @@
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/text.rs"
       ],
       "is_entrypoint": false,
@@ -4585,8 +4711,7 @@
         "src/plugins/aicoder/custom_flow/runner.rs",
         "src/plugins/aicoder/custom_flow/session.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/openai/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -4687,7 +4812,6 @@
         "src/plugins/aicoder/custom_flow/session.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs"
       ],
       "is_entrypoint": false,
@@ -4749,7 +4873,6 @@
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/mod.rs",
         "src/plugins/aicoder/custom_flow/persistence.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/text_input.rs"
       ],
       "is_entrypoint": false,
@@ -4819,7 +4942,6 @@
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/mod.rs",
         "src/plugins/aicoder/custom_flow/ops.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs"
       ],
       "is_entrypoint": false,
@@ -4855,9 +4977,9 @@
         "src/flow_canvas/card/model.rs",
         "src/flow_canvas/engine/cards.rs",
         "src/flow_canvas/engine/editing.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/icons.rs",
         "src/ui/text.rs"
       ],
@@ -4894,9 +5016,9 @@
         "src/flow_canvas/card/model.rs",
         "src/flow_canvas/engine/cards.rs",
         "src/flow_canvas/engine/editing.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/mod.rs",
         "src/ui/text.rs",
         "src/ui/theme.rs"
@@ -4931,10 +5053,10 @@
       ],
       "outgoing": [
         "src/flow_canvas/engine/files.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/openai/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -4967,8 +5089,7 @@
       "outgoing": [
         "src/flow_canvas/edge.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/openai/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -5008,7 +5129,6 @@
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/navigation.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/text_edit.rs",
         "src/plugins/mod.rs"
       ],
@@ -5050,7 +5170,6 @@
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/navigation.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/mod.rs",
         "src/shared/text_input.rs"
       ],
@@ -5091,7 +5210,6 @@
         "src/plugins/aicoder/custom_flow/ops.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/navigation.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/text_edit.rs",
         "src/plugins/mod.rs",
         "src/shared/mod.rs",
@@ -5187,6 +5305,7 @@
         "src/flow_canvas/engine/pipeline.rs",
         "src/flowgraph/mod.rs",
         "src/hooks.rs",
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/flow.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/click.rs",
@@ -5250,11 +5369,11 @@
       ],
       "outgoing": [
         "src/flow_canvas/engine/editing.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/persistence.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/text_edit.rs",
         "src/plugins/git/mod.rs",
         "src/plugins/mod.rs"
@@ -5263,7 +5382,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 209
+      "lines": 240
     },
     {
       "id": "src/plugins/aicoder/openai/copilot_responses.rs",
@@ -5286,8 +5405,7 @@
       "outgoing": [
         "src/config/loader.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/openai/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -5321,7 +5439,6 @@
         "src/app/commands.rs",
         "src/app/key_events/shortcuts.rs",
         "src/app/panes/clicks.rs",
-        "src/hooks.rs",
         "src/main.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/add_feature/pipeline.rs",
@@ -5345,8 +5462,7 @@
       ],
       "outgoing": [
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/openai/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -5417,6 +5533,7 @@
         "src/plugins/aicoder/text_edit.rs"
       ],
       "outgoing": [
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/copilot_responses.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
@@ -5453,113 +5570,19 @@
       ],
       "imports": [],
       "incoming": [
-        "src/app/accessibility.rs",
-        "src/app/commands.rs",
-        "src/app/editor/diff.rs",
-        "src/app/editor/mod.rs",
-        "src/app/editor/probe.rs",
-        "src/app/editor/state.rs",
-        "src/app/flow_mode.rs",
         "src/app/key_events/mod.rs",
-        "src/app/key_events/navigation.rs",
-        "src/app/key_events/popups.rs",
         "src/app/key_events/shortcuts.rs",
-        "src/app/labels/bars.rs",
-        "src/app/labels/nav.rs",
-        "src/app/labels/routing.rs",
-        "src/app/labels/status.rs",
-        "src/app/mod.rs",
-        "src/app/panes/clicks.rs",
-        "src/app/panes/layout_ops.rs",
-        "src/app/panes/mod.rs",
-        "src/app/popups/file.rs",
-        "src/app/popups/folder.rs",
-        "src/app/popups/rename.rs",
-        "src/app/popups/suggestions.rs",
-        "src/app/render/help_modals.rs",
-        "src/app/render/mod.rs",
-        "src/app/render/popups.rs",
         "src/config/loader.rs",
-        "src/flow_canvas/card/model.rs",
-        "src/flow_canvas/engine/editing.rs",
-        "src/flow_canvas/engine/files.rs",
-        "src/flow_canvas/engine/keyboard.rs",
-        "src/flow_canvas/engine/link_popup.rs",
-        "src/flow_canvas/engine/linking.rs",
-        "src/flow_canvas/engine/loops.rs",
-        "src/flow_canvas/engine/mod.rs",
-        "src/flow_canvas/engine/navigation.rs",
-        "src/flow_canvas/engine/pipeline.rs",
         "src/flow_canvas/engine/types.rs",
-        "src/flow_canvas/engine/viewport.rs",
-        "src/flow_canvas/loop_container/graph.rs",
-        "src/flow_canvas/loop_container/grid.rs",
-        "src/flow_canvas/loop_container/layout.rs",
-        "src/flow_canvas/loop_container/scaling.rs",
-        "src/flow_canvas/render/card_body.rs",
-        "src/flow_canvas/render/card_frame.rs",
-        "src/flow_canvas/render/chrome.rs",
-        "src/flow_canvas/render/edges.rs",
-        "src/flow_canvas/render/link_popup.rs",
-        "src/flow_canvas/render/loop_overlay.rs",
-        "src/flow_canvas/render/mod.rs",
-        "src/flow_canvas/render/status_panel.rs",
-        "src/flowgraph/mod.rs",
-        "src/hooks.rs",
-        "src/input.rs",
-        "src/layout/tree.rs",
         "src/main.rs",
         "src/plugins/aicoder/add_feature/markdown.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/add_feature/pipeline.rs",
-        "src/plugins/aicoder/add_feature/render_plain.rs",
-        "src/plugins/aicoder/add_feature/render_styled.rs",
-        "src/plugins/aicoder/custom_flow/execution.rs",
-        "src/plugins/aicoder/custom_flow/mod.rs",
-        "src/plugins/aicoder/custom_flow/ops.rs",
-        "src/plugins/aicoder/custom_flow/persistence.rs",
-        "src/plugins/aicoder/custom_flow/render_plain.rs",
-        "src/plugins/aicoder/custom_flow/render_styled.rs",
-        "src/plugins/aicoder/custom_flow/runner.rs",
-        "src/plugins/aicoder/custom_flow/session.rs",
-        "src/plugins/aicoder/input.rs",
-        "src/plugins/aicoder/input_flow.rs",
-        "src/plugins/aicoder/input_modes.rs",
         "src/plugins/aicoder/mod.rs",
-        "src/plugins/aicoder/navigation.rs",
-        "src/plugins/aicoder/openai/copilot_responses.rs",
-        "src/plugins/aicoder/openai/feature_responses.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/render_plain.rs",
-        "src/plugins/aicoder/render_styled.rs",
-        "src/plugins/aicoder/render_styled_nav.rs",
-        "src/plugins/aicoder/text_edit.rs",
-        "src/plugins/command_palette/mod.rs",
-        "src/plugins/command_palette/render.rs",
-        "src/plugins/explorer/input.rs",
-        "src/plugins/explorer/mod.rs",
-        "src/plugins/explorer/operations.rs",
-        "src/plugins/explorer/tree.rs",
-        "src/plugins/explorer/watch.rs",
-        "src/plugins/file_search.rs",
-        "src/plugins/git/input.rs",
-        "src/plugins/git/mod.rs",
-        "src/plugins/git/operations.rs",
-        "src/plugins/git/render.rs",
-        "src/plugins/host.rs",
-        "src/plugins/layout.rs",
-        "src/plugins/search/input.rs",
-        "src/plugins/search/mod.rs",
-        "src/plugins/search/render.rs",
-        "src/session.rs",
-        "src/shared/fs_walk.rs",
-        "src/shared/prompt_cursor.rs",
-        "src/swap_file.rs",
-        "src/ui/layout_helpers.rs",
-        "src/ui/terminal.rs",
-        "src/ui/text.rs"
+        "src/shared/prompt_cursor.rs"
       ],
       "outgoing": [
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/mod.rs"
       ],
@@ -5598,13 +5621,13 @@
       ],
       "outgoing": [
         "src/flow_canvas/engine/editing.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/persistence.rs",
         "src/plugins/aicoder/custom_flow/render_plain.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/navigation.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/text_edit.rs",
         "src/shared/prompt_cursor.rs",
         "src/ui/icons.rs",
@@ -5636,12 +5659,12 @@
       ],
       "outgoing": [
         "src/flow_canvas/engine/editing.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/markdown.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/render_styled.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_styled_nav.rs",
         "src/plugins/aicoder/text_edit.rs",
         "src/ui/mod.rs",
@@ -5680,7 +5703,6 @@
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/navigation.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/ui/mod.rs",
         "src/ui/text.rs",
         "src/ui/theme.rs"
@@ -5749,7 +5771,6 @@
         "src/plugins/aicoder/custom_flow/persistence.rs",
         "src/plugins/aicoder/mod.rs",
         "src/plugins/aicoder/openai/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/mod.rs",
         "src/shared/prompt_cursor.rs",
         "src/shared/text_input.rs"
@@ -5811,7 +5832,6 @@
         "src/flowgraph/mod.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/command_palette/render.rs",
         "src/plugins/mod.rs",
@@ -5825,7 +5845,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 188
+      "lines": 191
     },
     {
       "id": "src/plugins/command_palette/render.rs",
@@ -5846,7 +5866,6 @@
         "src/plugins/command_palette/mod.rs"
       ],
       "outgoing": [
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/command_palette/mod.rs",
         "src/ui/mod.rs",
@@ -5885,7 +5904,6 @@
         "src/flow_canvas/card/kinds.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/explorer/mod.rs",
         "src/plugins/explorer/operations.rs",
         "src/plugins/explorer/selection.rs",
@@ -5959,7 +5977,6 @@
         "src/flow_canvas/card/kinds.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/explorer/input.rs",
         "src/plugins/explorer/operations.rs",
@@ -6015,7 +6032,6 @@
         "src/flow_canvas/card/kinds.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/explorer/selection.rs",
         "src/plugins/explorer/tree.rs",
         "src/plugins/explorer/types.rs",
@@ -6048,6 +6064,7 @@
         "src/plugins/explorer/mod.rs"
       ],
       "outgoing": [
+        "src/hooks.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/explorer/types.rs",
         "src/shared/text_input.rs",
@@ -6129,8 +6146,8 @@
         "src/plugins/explorer/watch.rs"
       ],
       "outgoing": [
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/explorer/types.rs",
         "src/plugins/explorer/watch.rs",
         "src/plugins/git/mod.rs",
@@ -6207,7 +6224,6 @@
       ],
       "outgoing": [
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/explorer/tree.rs",
         "src/plugins/explorer/types.rs",
         "src/shared/git_ops.rs",
@@ -6261,7 +6277,6 @@
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs",
         "src/plugins/mod.rs",
         "src/plugins/search/mod.rs",
@@ -6305,7 +6320,6 @@
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs",
         "src/plugins/mod.rs",
         "src/shared/mod.rs",
@@ -6401,9 +6415,9 @@
       "outgoing": [
         "src/config/mod.rs",
         "src/config/types.rs",
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/git/input.rs",
         "src/plugins/git/operations.rs",
@@ -6464,8 +6478,9 @@
         "src/config/loader.rs",
         "src/config/mod.rs",
         "src/config/types.rs",
+        "src/hooks.rs",
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/git/mod.rs",
         "src/shared/git_ops.rs",
         "src/shared/mod.rs",
@@ -6501,8 +6516,8 @@
       "outgoing": [
         "src/config/types.rs",
         "src/flow_canvas/card/kinds.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/file_search.rs",
         "src/plugins/git/mod.rs",
@@ -6576,7 +6591,6 @@
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/command_palette/mod.rs",
         "src/plugins/explorer/types.rs",
         "src/plugins/file_search.rs",
@@ -6631,9 +6645,9 @@
       "outgoing": [
         "src/config/mod.rs",
         "src/config/types.rs",
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/mod.rs",
         "src/ui/layout_helpers.rs",
         "src/ui/mod.rs",
@@ -6746,7 +6760,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 147
+      "lines": 148
     },
     {
       "id": "src/plugins/search/input.rs",
@@ -6772,7 +6786,6 @@
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/mod.rs",
         "src/plugins/search/mod.rs",
         "src/ui/layout_helpers.rs",
@@ -6839,9 +6852,9 @@
       "outgoing": [
         "src/config/mod.rs",
         "src/config/types.rs",
+        "src/mcp_config.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/openai/feature_responses.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/mod.rs",
         "src/plugins/search/input.rs",
@@ -6876,8 +6889,8 @@
         "src/plugins/search/mod.rs"
       ],
       "outgoing": [
+        "src/hooks.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/plugins/aicoder/render_plain.rs",
         "src/plugins/search/mod.rs",
         "src/ui/mod.rs",
@@ -6917,6 +6930,7 @@
       ],
       "imports": [],
       "incoming": [
+        "src/agents.rs",
         "src/app/commands.rs",
         "src/app/editor/diff.rs",
         "src/app/editor/mod.rs",
@@ -6935,17 +6949,20 @@
         "src/config/loader.rs",
         "src/config/mod.rs",
         "src/config/shortcuts.rs",
+        "src/flowgraph/html.rs",
+        "src/hooks.rs",
         "src/layout/mod.rs",
         "src/layout/tree.rs",
         "src/lib.rs",
         "src/main.rs",
+        "src/mcp_config.rs",
         "src/pid.rs",
         "src/plugins/command_palette/mod.rs"
       ],
       "outgoing": [
         "src/flow_canvas/card/kinds.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/mcp_config.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -7003,8 +7020,7 @@
         "src/shared/mod.rs"
       ],
       "outgoing": [
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -7266,6 +7282,7 @@
         "src/lib.rs"
       ],
       "outgoing": [
+        "src/hooks.rs",
         "src/layout/mod.rs",
         "src/layout/types.rs"
       ],
@@ -7304,7 +7321,6 @@
       "outgoing": [
         "src/config/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/text_input.rs"
       ],
       "is_entrypoint": false,
@@ -7462,8 +7478,8 @@
       ],
       "outgoing": [
         "src/flow_canvas/render/mod.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -7561,8 +7577,7 @@
       ],
       "outgoing": [
         "src/flow_canvas/card/kinds.rs",
-        "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs"
+        "src/plugins/aicoder/add_feature/mod.rs"
       ],
       "is_entrypoint": false,
       "is_exitpoint": false,
@@ -7606,7 +7621,6 @@
       "outgoing": [
         "src/flow_canvas/engine/editing.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
-        "src/plugins/aicoder/prompts.rs",
         "src/shared/prompt_cursor.rs"
       ],
       "is_entrypoint": false,
@@ -7729,6 +7743,34 @@
   ],
   "edges": [
     {
+      "from": "src/agents.rs",
+      "to": "src/hooks.rs",
+      "kind": "import",
+      "symbols": [
+        "HookContext",
+        "HookEvent",
+        "as_str",
+        "crate::hooks::",
+        "run_hook_event"
+      ]
+    },
+    {
+      "from": "src/agents.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "kind": "call",
+      "symbols": [
+        "is_empty"
+      ]
+    },
+    {
+      "from": "src/agents.rs",
+      "to": "src/session.rs",
+      "kind": "call",
+      "symbols": [
+        "kill"
+      ]
+    },
+    {
       "from": "src/app/accessibility.rs",
       "to": "src/app/flow_mode.rs",
       "kind": "call",
@@ -7772,6 +7814,14 @@
     },
     {
       "from": "src/app/accessibility.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/app/accessibility.rs",
       "to": "src/layout/tree.rs",
       "kind": "call",
       "symbols": [
@@ -7789,14 +7839,6 @@
     },
     {
       "from": "src/app/accessibility.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/accessibility.rs",
       "to": "src/plugins/host.rs",
       "kind": "call",
       "symbols": [
@@ -7810,6 +7852,15 @@
       "kind": "call",
       "symbols": [
         "sanitize_osc_text"
+      ]
+    },
+    {
+      "from": "src/app/commands.rs",
+      "to": "src/agents.rs",
+      "kind": "call",
+      "symbols": [
+        "list_agents",
+        "list_skills"
       ]
     },
     {
@@ -7863,7 +7914,7 @@
         "close_flow_canvas",
         "open_custom_flow_canvas",
         "open_default_flow_canvas",
-        "open_flow_canvas",
+        "open_flow_graph_canvas",
         "refresh_flow_graph_canvas",
         "reload_flow_graph_canvas"
       ]
@@ -7973,6 +8024,14 @@
     },
     {
       "from": "src/app/commands.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/app/commands.rs",
       "to": "src/layout/mod.rs",
       "kind": "import",
       "symbols": [
@@ -7999,6 +8058,14 @@
     },
     {
       "from": "src/app/commands.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "load_mcp_servers"
+      ]
+    },
+    {
+      "from": "src/app/commands.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -8011,14 +8078,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/app/commands.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -8056,6 +8115,7 @@
       "kind": "call",
       "symbols": [
         "is_alive",
+        "kill",
         "resize",
         "write_bytes"
       ]
@@ -8156,14 +8216,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/editor/diff.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -8284,14 +8336,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/editor/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -8438,14 +8482,6 @@
     },
     {
       "from": "src/app/editor/probe.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/editor/probe.rs",
       "to": "src/session.rs",
       "kind": "import",
       "symbols": [
@@ -8481,18 +8517,18 @@
     },
     {
       "from": "src/app/editor/state.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/app/editor/state.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -8646,6 +8682,14 @@
     },
     {
       "from": "src/app/flow_mode.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/app/flow_mode.rs",
       "to": "src/plugins/aicoder/custom_flow/persistence.rs",
       "kind": "call",
       "symbols": [
@@ -8658,14 +8702,6 @@
       "kind": "call",
       "symbols": [
         "complete"
-      ]
-    },
-    {
-      "from": "src/app/flow_mode.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -8832,14 +8868,6 @@
     },
     {
       "from": "src/app/key_events/navigation.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/key_events/navigation.rs",
       "to": "src/plugins/host.rs",
       "kind": "call",
       "symbols": [
@@ -8950,14 +8978,6 @@
       "kind": "call",
       "symbols": [
         "complete"
-      ]
-    },
-    {
-      "from": "src/app/key_events/popups.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -9165,7 +9185,6 @@
       "to": "src/plugins/aicoder/prompts.rs",
       "kind": "call",
       "symbols": [
-        "empty",
         "global"
       ]
     },
@@ -9243,14 +9262,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/labels/bars.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -9368,14 +9379,6 @@
     },
     {
       "from": "src/app/labels/nav.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/labels/nav.rs",
       "to": "src/ui/icons.rs",
       "kind": "call",
       "symbols": [
@@ -9432,18 +9435,18 @@
     },
     {
       "from": "src/app/labels/routing.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/app/labels/routing.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -9452,6 +9455,15 @@
       "kind": "call",
       "symbols": [
         "toggle_pane_expand"
+      ]
+    },
+    {
+      "from": "src/app/labels/status.rs",
+      "to": "src/app/labels/routing.rs",
+      "kind": "call",
+      "symbols": [
+        "ViewportClass",
+        "from_width"
       ]
     },
     {
@@ -9500,14 +9512,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/labels/status.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -9659,6 +9663,7 @@
       "to": "src/app/labels/routing.rs",
       "kind": "call",
       "symbols": [
+        "ViewportClass",
         "compute_body_layout",
         "compute_body_layout_with_width",
         "resolve_initial_sidebar_view"
@@ -9770,14 +9775,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -10086,6 +10083,14 @@
     },
     {
       "from": "src/app/panes/clicks.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/app/panes/clicks.rs",
       "to": "src/layout/tree.rs",
       "kind": "call",
       "symbols": [
@@ -10107,14 +10112,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/app/panes/clicks.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -10227,14 +10224,6 @@
     },
     {
       "from": "src/app/panes/layout_ops.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/panes/layout_ops.rs",
       "to": "src/session.rs",
       "kind": "call",
       "symbols": [
@@ -10338,6 +10327,14 @@
     },
     {
       "from": "src/app/panes/mod.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/app/panes/mod.rs",
       "to": "src/layout/mod.rs",
       "kind": "import",
       "symbols": [
@@ -10367,14 +10364,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/panes/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -10505,14 +10494,6 @@
     },
     {
       "from": "src/app/popups/file.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/popups/file.rs",
       "to": "src/shared/fs_walk.rs",
       "kind": "call",
       "symbols": [
@@ -10599,14 +10580,6 @@
     },
     {
       "from": "src/app/popups/folder.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/popups/folder.rs",
       "to": "src/plugins/host.rs",
       "kind": "call",
       "symbols": [
@@ -10682,14 +10655,6 @@
     },
     {
       "from": "src/app/popups/rename.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/popups/rename.rs",
       "to": "src/plugins/host.rs",
       "kind": "call",
       "symbols": [
@@ -10727,14 +10692,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/popups/suggestions.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -10783,14 +10740,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/render/help_modals.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -10851,7 +10800,8 @@
       "to": "src/app/labels/status.rs",
       "kind": "call",
       "symbols": [
-        "build_status_bar_line"
+        "build_status_bar_line",
+        "build_status_bar_line_for_width"
       ]
     },
     {
@@ -10911,14 +10861,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/app/render/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -11130,14 +11072,6 @@
     },
     {
       "from": "src/app/render/popups.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/app/render/popups.rs",
       "to": "src/ui/layout_helpers.rs",
       "kind": "call",
       "symbols": [
@@ -11307,6 +11241,14 @@
     },
     {
       "from": "src/config/loader.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/config/loader.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -11319,7 +11261,6 @@
       "to": "src/plugins/aicoder/prompts.rs",
       "kind": "call",
       "symbols": [
-        "empty",
         "global"
       ]
     },
@@ -11364,9 +11305,9 @@
       "to": "src/config/types.rs",
       "kind": "import",
       "symbols": [
-        "AiCommitConfig",
+        "AccessibilityConfig",
+        "CommandsConfig",
         "Config",
-        "ExplorerConfig",
         "GitConfig",
         "HooksConfig",
         "SearchConfig",
@@ -11558,14 +11499,6 @@
     },
     {
       "from": "src/flow_canvas/card/model.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/card/model.rs",
       "to": "src/ui/icons.rs",
       "kind": "import",
       "symbols": [
@@ -11736,14 +11669,6 @@
       ]
     },
     {
-      "from": "src/flow_canvas/engine/editing.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
       "from": "src/flow_canvas/engine/files.rs",
       "to": "src/flow_canvas/card/kinds.rs",
       "kind": "call",
@@ -11761,18 +11686,18 @@
     },
     {
       "from": "src/flow_canvas/engine/files.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/engine/files.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -11862,6 +11787,14 @@
         "reset_zoom",
         "set_zoom",
         "toolbar_button_layout"
+      ]
+    },
+    {
+      "from": "src/flow_canvas/engine/hit_test.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
       ]
     },
     {
@@ -11990,6 +11923,14 @@
     },
     {
       "from": "src/flow_canvas/engine/keyboard.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/flow_canvas/engine/keyboard.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -12002,14 +11943,6 @@
       "kind": "call",
       "symbols": [
         "add_card"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/engine/keyboard.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -12095,14 +12028,6 @@
       ]
     },
     {
-      "from": "src/flow_canvas/engine/link_popup.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
       "from": "src/flow_canvas/engine/linking.rs",
       "to": "src/flow_canvas/edge.rs",
       "kind": "call",
@@ -12156,14 +12081,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/engine/linking.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -12229,14 +12146,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/engine/loops.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -12418,14 +12327,6 @@
       ]
     },
     {
-      "from": "src/flow_canvas/engine/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
       "from": "src/flow_canvas/engine/mouse.rs",
       "to": "src/flow_canvas/card/kinds.rs",
       "kind": "call",
@@ -12525,6 +12426,14 @@
       ]
     },
     {
+      "from": "src/flow_canvas/engine/mouse.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
       "from": "src/flow_canvas/engine/navigation.rs",
       "to": "src/flow_canvas/card/kinds.rs",
       "kind": "call",
@@ -12571,18 +12480,18 @@
     },
     {
       "from": "src/flow_canvas/engine/navigation.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/engine/navigation.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -12668,14 +12577,6 @@
       "kind": "call",
       "symbols": [
         "complete"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/engine/pipeline.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -12798,14 +12699,6 @@
     },
     {
       "from": "src/flow_canvas/engine/viewport.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/engine/viewport.rs",
       "to": "src/shared/text_input.rs",
       "kind": "call",
       "symbols": [
@@ -12884,18 +12777,18 @@
     },
     {
       "from": "src/flow_canvas/loop_container/graph.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/loop_container/graph.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -12942,18 +12835,18 @@
     },
     {
       "from": "src/flow_canvas/loop_container/grid.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/loop_container/grid.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -13003,18 +12896,18 @@
     },
     {
       "from": "src/flow_canvas/loop_container/layout.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/loop_container/layout.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -13048,14 +12941,14 @@
       "to": "src/flow_canvas/loop_container/graph.rs",
       "kind": "import",
       "symbols": [
+        "auto_update_execution_kinds_in",
         "card_exists_recursive",
-        "collect_all_cards_flat",
         "collect_visible_cards_flat",
         "find_card",
+        "find_card_mut",
         "find_parent_loop_id",
         "mod::graph",
-        "normalize_legacy_default_titles",
-        "sanitize_edges_recursive"
+        "topological_order_for"
       ]
     },
     {
@@ -13121,14 +13014,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/loop_container/scaling.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -13247,18 +13132,18 @@
     },
     {
       "from": "src/flow_canvas/render/card_body.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/render/card_body.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -13389,14 +13274,6 @@
     },
     {
       "from": "src/flow_canvas/render/card_frame.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/render/card_frame.rs",
       "to": "src/ui/layout_helpers.rs",
       "kind": "call",
       "symbols": [
@@ -13468,14 +13345,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/render/chrome.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -13571,14 +13440,6 @@
     },
     {
       "from": "src/flow_canvas/render/edges.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/render/edges.rs",
       "to": "src/ui/layout_helpers.rs",
       "kind": "call",
       "symbols": [
@@ -13637,18 +13498,18 @@
     },
     {
       "from": "src/flow_canvas/render/link_popup.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/render/link_popup.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -13753,18 +13614,18 @@
     },
     {
       "from": "src/flow_canvas/render/loop_overlay.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/render/loop_overlay.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -13927,14 +13788,6 @@
     },
     {
       "from": "src/flow_canvas/render/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/flow_canvas/render/mod.rs",
       "to": "src/ui/layout_helpers.rs",
       "kind": "call",
       "symbols": [
@@ -14035,18 +13888,18 @@
     },
     {
       "from": "src/flow_canvas/render/status_panel.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flow_canvas/render/status_panel.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -14097,6 +13950,14 @@
       "kind": "call",
       "symbols": [
         "FlowGraph"
+      ]
+    },
+    {
+      "from": "src/flowgraph/html.rs",
+      "to": "src/session.rs",
+      "kind": "call",
+      "symbols": [
+        "resize"
       ]
     },
     {
@@ -14161,18 +14022,18 @@
     },
     {
       "from": "src/flowgraph/mod.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/flowgraph/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -14201,6 +14062,14 @@
     },
     {
       "from": "src/hooks.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "send"
+      ]
+    },
+    {
+      "from": "src/hooks.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -14209,18 +14078,10 @@
     },
     {
       "from": "src/hooks.rs",
-      "to": "src/plugins/aicoder/openai/feature_responses.rs",
+      "to": "src/session.rs",
       "kind": "call",
       "symbols": [
-        "execute"
-      ]
-    },
-    {
-      "from": "src/hooks.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
+        "kill"
       ]
     },
     {
@@ -14229,14 +14090,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/input.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -14270,7 +14123,7 @@
         "find_tab_group",
         "mod::tree",
         "remove_leaf",
-        "resize_focused"
+        "split_leaf"
       ]
     },
     {
@@ -14322,18 +14175,18 @@
     },
     {
       "from": "src/layout/tree.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/layout/tree.rs",
       "to": "src/session.rs",
       "kind": "call",
       "symbols": [
         "resize"
+      ]
+    },
+    {
+      "from": "src/lib.rs",
+      "to": "src/agents.rs",
+      "kind": "import",
+      "symbols": [
+        "mod::agents"
       ]
     },
     {
@@ -14423,6 +14276,14 @@
       "symbols": [
         "LayoutNode",
         "SplitDirection"
+      ]
+    },
+    {
+      "from": "src/lib.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "import",
+      "symbols": [
+        "mod::mcp_config"
       ]
     },
     {
@@ -14595,7 +14456,6 @@
       "to": "src/plugins/aicoder/prompts.rs",
       "kind": "call",
       "symbols": [
-        "empty",
         "global"
       ]
     },
@@ -14614,6 +14474,26 @@
       "symbols": [
         "kill",
         "resize"
+      ]
+    },
+    {
+      "from": "src/mcp_config.rs",
+      "to": "src/hooks.rs",
+      "kind": "import",
+      "symbols": [
+        "HookContext",
+        "HookEvent",
+        "as_str",
+        "crate::hooks::",
+        "run_hook_event"
+      ]
+    },
+    {
+      "from": "src/mcp_config.rs",
+      "to": "src/session.rs",
+      "kind": "call",
+      "symbols": [
+        "kill"
       ]
     },
     {
@@ -14661,7 +14541,6 @@
       "to": "src/plugins/aicoder/prompts.rs",
       "kind": "call",
       "symbols": [
-        "empty",
         "parse_markdown"
       ]
     },
@@ -14752,18 +14631,18 @@
     },
     {
       "from": "src/plugins/aicoder/add_feature/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/add_feature/mod.rs",
       "to": "src/plugins/aicoder/render_plain.rs",
       "kind": "call",
       "symbols": [
         "render_plain"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/add_feature/pipeline.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "request"
       ]
     },
     {
@@ -14806,7 +14685,6 @@
       "kind": "call",
       "symbols": [
         "PromptBook",
-        "empty",
         "format_add_feature_stage_1",
         "format_add_feature_stage_2",
         "format_add_feature_stage_3",
@@ -14882,14 +14760,6 @@
       "kind": "call",
       "symbols": [
         "complete"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/add_feature/render_plain.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -14986,14 +14856,6 @@
       "kind": "call",
       "symbols": [
         "complete"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/add_feature/render_styled.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -15193,14 +15055,6 @@
       ]
     },
     {
-      "from": "src/plugins/aicoder/custom_flow/execution.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
       "from": "src/plugins/aicoder/custom_flow/linking.rs",
       "to": "src/flow_canvas/edge.rs",
       "kind": "import",
@@ -15383,14 +15237,6 @@
     },
     {
       "from": "src/plugins/aicoder/custom_flow/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/mod.rs",
       "to": "src/plugins/aicoder/render_plain.rs",
       "kind": "call",
       "symbols": [
@@ -15476,14 +15322,6 @@
       "kind": "call",
       "symbols": [
         "autosave"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/ops.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -15624,14 +15462,6 @@
     },
     {
       "from": "src/plugins/aicoder/custom_flow/persistence.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/persistence.rs",
       "to": "src/plugins/git/mod.rs",
       "kind": "call",
       "symbols": [
@@ -15684,6 +15514,14 @@
     },
     {
       "from": "src/plugins/aicoder/custom_flow/render_plain.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/custom_flow/render_plain.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -15696,14 +15534,6 @@
       "kind": "call",
       "symbols": [
         "AddFlowWorkflow"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/render_plain.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -15769,6 +15599,14 @@
     },
     {
       "from": "src/plugins/aicoder/custom_flow/render_styled.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/custom_flow/render_styled.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -15781,14 +15619,6 @@
       "kind": "call",
       "symbols": [
         "AddFlowWorkflow"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/render_styled.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -15826,6 +15656,14 @@
     },
     {
       "from": "src/plugins/aicoder/custom_flow/runner.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/custom_flow/runner.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -15846,14 +15684,6 @@
       "kind": "call",
       "symbols": [
         "complete"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/runner.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -15884,14 +15714,6 @@
         "DummyOpenAiClient",
         "complete",
         "complete_with_history"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/custom_flow/session.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -15988,14 +15810,6 @@
       "kind": "call",
       "symbols": [
         "AiCoderSection"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/input.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -16123,14 +15937,6 @@
     },
     {
       "from": "src/plugins/aicoder/input_flow.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/input_flow.rs",
       "to": "src/plugins/mod.rs",
       "kind": "import",
       "symbols": [
@@ -16214,14 +16020,6 @@
     },
     {
       "from": "src/plugins/aicoder/input_modes.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/input_modes.rs",
       "to": "src/plugins/aicoder/text_edit.rs",
       "kind": "call",
       "symbols": [
@@ -16230,7 +16028,7 @@
         "ask_move_end",
         "ask_move_home",
         "ask_move_up",
-        "cancel_renaming_flow",
+        "clear_session",
         "confirm_renaming_flow",
         "custom_flow_insert_char"
       ]
@@ -16260,11 +16058,11 @@
         "PromptBufferMut",
         "PromptKeyAction",
         "TextInputAction",
-        "insert_char",
+        "handle_multiline_prompt_key",
+        "handle_simple_text_input_key",
         "move_down",
         "move_end",
-        "move_home",
-        "move_up"
+        "move_home"
       ]
     },
     {
@@ -16324,6 +16122,14 @@
       "symbols": [
         "HookOutcome",
         "spawn_post_prompt_hooks"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/mod.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "send"
       ]
     },
     {
@@ -16449,7 +16255,6 @@
       "kind": "import",
       "symbols": [
         "PromptBook",
-        "empty",
         "mod::prompts"
       ]
     },
@@ -16528,12 +16333,12 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
-        "backspace",
         "crate::shared::text_input::",
+        "delete",
+        "insert_char",
         "move_down",
+        "move_end",
         "move_home",
-        "move_up",
-        "prompt_backspace",
         "prompt_delete",
         "prompt_insert_char"
       ]
@@ -16568,6 +16373,16 @@
       "kind": "call",
       "symbols": [
         "is_editing"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/navigation.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "HookContext",
+        "HookEvent",
+        "run_hook_event"
       ]
     },
     {
@@ -16608,14 +16423,6 @@
         "ChatMessage",
         "complete",
         "complete_with_history"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/navigation.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -16673,14 +16480,6 @@
       ]
     },
     {
-      "from": "src/plugins/aicoder/openai/copilot_responses.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
       "from": "src/plugins/aicoder/openai/feature_responses.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
@@ -16698,11 +16497,11 @@
       ]
     },
     {
-      "from": "src/plugins/aicoder/openai/feature_responses.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "from": "src/plugins/aicoder/openai/mod.rs",
+      "to": "src/mcp_config.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "request"
       ]
     },
     {
@@ -16742,7 +16541,6 @@
       "kind": "call",
       "symbols": [
         "PromptBook",
-        "empty",
         "global"
       ]
     },
@@ -16752,6 +16550,14 @@
       "kind": "call",
       "symbols": [
         "truncate_utf8"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/prompts.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "request"
       ]
     },
     {
@@ -16778,6 +16584,14 @@
         "is_editing",
         "is_renaming",
         "is_renaming_flow"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/render_plain.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
       ]
     },
     {
@@ -16831,14 +16645,6 @@
     },
     {
       "from": "src/plugins/aicoder/render_plain.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/render_plain.rs",
       "to": "src/plugins/aicoder/text_edit.rs",
       "kind": "call",
       "symbols": [
@@ -16880,6 +16686,14 @@
     },
     {
       "from": "src/plugins/aicoder/render_styled.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/plugins/aicoder/render_styled.rs",
       "to": "src/plugins/aicoder/add_feature/markdown.rs",
       "kind": "call",
       "symbols": [
@@ -16917,14 +16731,6 @@
       "kind": "call",
       "symbols": [
         "AiCoderSection"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/render_styled.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -17027,14 +16833,6 @@
     },
     {
       "from": "src/plugins/aicoder/render_styled_nav.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/render_styled_nav.rs",
       "to": "src/ui/mod.rs",
       "kind": "import",
       "symbols": [
@@ -17112,14 +16910,6 @@
     },
     {
       "from": "src/plugins/aicoder/text_edit.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/aicoder/text_edit.rs",
       "to": "src/plugins/mod.rs",
       "kind": "import",
       "symbols": [
@@ -17144,12 +16934,12 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
-        "backspace",
         "crate::shared::text_input::",
+        "delete",
         "move_down",
         "move_home",
         "move_left",
-        "prompt_backspace",
+        "move_right",
         "prompt_delete",
         "prompt_insert_char"
       ]
@@ -17237,14 +17027,6 @@
     },
     {
       "from": "src/plugins/command_palette/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/command_palette/mod.rs",
       "to": "src/plugins/aicoder/render_plain.rs",
       "kind": "call",
       "symbols": [
@@ -17310,14 +17092,6 @@
       "kind": "import",
       "symbols": [
         "crate::ui::"
-      ]
-    },
-    {
-      "from": "src/plugins/command_palette/render.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -17400,14 +17174,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/plugins/explorer/input.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -17548,14 +17314,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/plugins/explorer/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -17712,14 +17470,6 @@
     },
     {
       "from": "src/plugins/explorer/operations.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/explorer/operations.rs",
       "to": "src/plugins/explorer/selection.rs",
       "kind": "call",
       "symbols": [
@@ -17772,6 +17522,14 @@
       "kind": "call",
       "symbols": [
         "delete"
+      ]
+    },
+    {
+      "from": "src/plugins/explorer/render.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
       ]
     },
     {
@@ -17859,18 +17617,18 @@
     },
     {
       "from": "src/plugins/explorer/tree.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/plugins/explorer/tree.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -17972,14 +17730,6 @@
     },
     {
       "from": "src/plugins/explorer/watch.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/explorer/watch.rs",
       "to": "src/plugins/explorer/tree.rs",
       "kind": "call",
       "symbols": [
@@ -18050,14 +17800,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/plugins/file_search.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -18171,21 +17913,13 @@
     },
     {
       "from": "src/plugins/git/input.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/git/input.rs",
       "to": "src/plugins/git/mod.rs",
       "kind": "call",
       "symbols": [
-        "checkout_branch",
+        "GitPlugin",
+        "action_offset",
         "checkout_new_branch",
         "commit",
-        "commit_action",
         "filtered_existing_branches",
         "has_multiple_repos",
         "refresh",
@@ -18254,6 +17988,14 @@
     },
     {
       "from": "src/plugins/git/mod.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "send"
+      ]
+    },
+    {
+      "from": "src/plugins/git/mod.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -18266,14 +18008,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/plugins/git/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -18299,14 +18033,14 @@
       "to": "src/plugins/git/operations.rs",
       "kind": "import",
       "symbols": [
-        "AiCommitEndpoint",
         "GitFileEntry",
-        "generate_ai_commit_message",
-        "is_git_repo",
         "mod::operations",
-        "query_git_status",
+        "query_current_branch",
+        "resolve_ai_commit_endpoint",
+        "run_git_checkout",
         "run_git_checkout_new_branch",
-        "run_git_push"
+        "run_git_commit_with_result",
+        "run_git_stage_all_checked"
       ]
     },
     {
@@ -18386,18 +18120,26 @@
     },
     {
       "from": "src/plugins/git/operations.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/plugins/git/operations.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/mcp_config.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "request"
+      ]
+    },
+    {
+      "from": "src/plugins/git/operations.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "kind": "call",
+      "symbols": [
+        "is_empty"
       ]
     },
     {
@@ -18453,18 +18195,18 @@
     },
     {
       "from": "src/plugins/git/render.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/plugins/git/render.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -18553,14 +18295,6 @@
     },
     {
       "from": "src/plugins/host.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/host.rs",
       "to": "src/plugins/command_palette/mod.rs",
       "kind": "call",
       "symbols": [
@@ -18642,6 +18376,14 @@
     },
     {
       "from": "src/plugins/layout.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/plugins/layout.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -18654,14 +18396,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/plugins/layout.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -18865,14 +18599,6 @@
     },
     {
       "from": "src/plugins/search/input.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/plugins/search/input.rs",
       "to": "src/plugins/mod.rs",
       "kind": "import",
       "symbols": [
@@ -18927,6 +18653,14 @@
     },
     {
       "from": "src/plugins/search/mod.rs",
+      "to": "src/mcp_config.rs",
+      "kind": "call",
+      "symbols": [
+        "send"
+      ]
+    },
+    {
+      "from": "src/plugins/search/mod.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -18939,14 +18673,6 @@
       "kind": "call",
       "symbols": [
         "execute"
-      ]
-    },
-    {
-      "from": "src/plugins/search/mod.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {
@@ -19011,18 +18737,18 @@
     },
     {
       "from": "src/plugins/search/render.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/plugins/search/render.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -19078,22 +18804,14 @@
     },
     {
       "from": "src/session.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/mcp_config.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "send"
       ]
     },
     {
       "from": "src/session.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/shared/fs_walk.rs",
       "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
@@ -19102,10 +18820,10 @@
     },
     {
       "from": "src/shared/fs_walk.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -19177,12 +18895,12 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
+        "PromptBufferMut",
         "PromptKeyAction",
-        "backspace",
+        "TextInputAction",
+        "delete",
+        "handle_multiline_prompt_key",
         "mod::text_input",
-        "move_down",
-        "move_home",
-        "prompt_delete",
         "prompt_insert_char",
         "truncate_utf8"
       ]
@@ -19200,7 +18918,6 @@
       "to": "src/plugins/aicoder/prompts.rs",
       "kind": "call",
       "symbols": [
-        "empty",
         "global"
       ]
     },
@@ -19238,6 +18955,14 @@
     },
     {
       "from": "src/state.rs",
+      "to": "src/hooks.rs",
+      "kind": "call",
+      "symbols": [
+        "as_str"
+      ]
+    },
+    {
+      "from": "src/state.rs",
       "to": "src/layout/mod.rs",
       "kind": "import",
       "symbols": [
@@ -19270,14 +18995,6 @@
     },
     {
       "from": "src/swap_file.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
-      "from": "src/swap_file.rs",
       "to": "src/shared/text_input.rs",
       "kind": "call",
       "symbols": [
@@ -19302,18 +19019,18 @@
     },
     {
       "from": "src/ui/layout_helpers.rs",
-      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "to": "src/hooks.rs",
       "kind": "call",
       "symbols": [
-        "is_empty"
+        "as_str"
       ]
     },
     {
       "from": "src/ui/layout_helpers.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
       "kind": "call",
       "symbols": [
-        "empty"
+        "is_empty"
       ]
     },
     {
@@ -19361,7 +19078,7 @@
       "kind": "import",
       "symbols": [
         "GridCell",
-        "ListNavMode",
+        "apply_scroll_delta",
         "compute_scroll_window",
         "grid_to_lines",
         "layout_toolbar_buttons",
@@ -19421,14 +19138,6 @@
       ]
     },
     {
-      "from": "src/ui/terminal.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
-      ]
-    },
-    {
       "from": "src/ui/text.rs",
       "to": "src/flow_canvas/engine/editing.rs",
       "kind": "call",
@@ -19442,14 +19151,6 @@
       "kind": "call",
       "symbols": [
         "is_empty"
-      ]
-    },
-    {
-      "from": "src/ui/text.rs",
-      "to": "src/plugins/aicoder/prompts.rs",
-      "kind": "call",
-      "symbols": [
-        "empty"
       ]
     },
     {

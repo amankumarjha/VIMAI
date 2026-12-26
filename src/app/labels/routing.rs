@@ -3,6 +3,32 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 
 use super::super::types::{ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID, SECONDARY_PANE_ID, VimaiApp};
 
+/// Responsive terminal width breakpoints for mobile, 16:9 desktop, and 32:9 ultrawide displays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewportClass {
+    /// Narrow / phone / Termux / tight split (`width < 72` cols).
+    Mobile,
+    /// Standard 16:9 / 16:10 laptop & desktop terminals (`72 <= width < 220` cols).
+    Standard,
+    /// Ultrawide 32:9 monitors (`width >= 220` cols).
+    Ultrawide,
+}
+
+impl ViewportClass {
+    pub const MOBILE_MAX_WIDTH: u16 = 71;
+    pub const ULTRAWIDE_MIN_WIDTH: u16 = 220;
+
+    pub fn from_width(width: u16) -> Self {
+        if width <= Self::MOBILE_MAX_WIDTH {
+            Self::Mobile
+        } else if width >= Self::ULTRAWIDE_MIN_WIDTH {
+            Self::Ultrawide
+        } else {
+            Self::Standard
+        }
+    }
+}
+
 impl VimaiApp {
     pub fn builtin_plugin_ids() -> Vec<&'static str> {
         vec![
@@ -137,19 +163,58 @@ impl VimaiApp {
         Self::compute_body_layout_with_width(body_area, 20)
     }
 
+    pub fn viewport_class(width: u16) -> ViewportClass {
+        ViewportClass::from_width(width)
+    }
+
     pub fn compute_body_layout_with_width(
         body_area: Rect,
         sidebar_width_percent: u16,
     ) -> (Rect, Rect, Rect) {
         let sidebar_pct = sidebar_width_percent.clamp(10, 50);
-        let panes_pct = 100u16.saturating_sub(sidebar_pct);
-        let horizontal_chunks = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([
-                Constraint::Percentage(sidebar_pct),
-                Constraint::Percentage(panes_pct),
-            ])
-            .split(body_area);
+
+        if ViewportClass::from_width(body_area.width) == ViewportClass::Mobile {
+            let icons_height = 3.min(body_area.height);
+            let remaining_h = body_area.height.saturating_sub(icons_height);
+            let nav_height = if remaining_h <= 4 {
+                remaining_h / 2
+            } else {
+                let target = ((remaining_h as u32 * 35) / 100) as u16;
+                target.clamp(4, 12).min(remaining_h.saturating_sub(3))
+            };
+            let vertical_chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(icons_height),
+                    Constraint::Length(nav_height),
+                    Constraint::Min(0),
+                ])
+                .split(body_area);
+            return (vertical_chunks[0], vertical_chunks[1], vertical_chunks[2]);
+        }
+
+        let horizontal_chunks = if ViewportClass::from_width(body_area.width) == ViewportClass::Ultrawide {
+            let raw_w = ((body_area.width as u32 * sidebar_pct as u32) / 100) as u16;
+            let max_w = if sidebar_pct <= 22 {
+                44
+            } else {
+                (body_area.width / 2).min(72)
+            };
+            let sidebar_w = raw_w.clamp(18, max_w.max(18)).min(body_area.width);
+            Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Length(sidebar_w), Constraint::Min(0)])
+                .split(body_area)
+        } else {
+            let panes_pct = 100u16.saturating_sub(sidebar_pct);
+            Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([
+                    Constraint::Percentage(sidebar_pct),
+                    Constraint::Percentage(panes_pct),
+                ])
+                .split(body_area)
+        };
 
         let sidebar_area = horizontal_chunks[0];
         let panes_area = horizontal_chunks[1];

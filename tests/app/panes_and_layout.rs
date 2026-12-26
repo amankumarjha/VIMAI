@@ -200,3 +200,69 @@ fn test_default_split_ratio_decreases_terminal_height_by_5_percent() {
     assert_eq!(editor_rect.height, 24);
     assert_eq!(term_rect.height, 16);
 }
+
+#[test]
+fn responsive_layouts_cover_mobile_16_9_and_32_9() {
+    use ratatui::{backend::TestBackend, Terminal};
+    use unicode_width::UnicodeWidthStr;
+    use vimai::app::ViewportClass;
+    use vimai::config::Config;
+
+    // Mobile (48x24): vertical stack across full width
+    assert_eq!(VimaiApp::viewport_class(48), ViewportClass::Mobile);
+    let mobile = Rect::new(0, 0, 48, 23);
+    let (m_icons, m_nav, m_panes) = VimaiApp::compute_body_layout(mobile);
+    assert_eq!(m_icons.width, 48);
+    assert_eq!(m_nav.width, 48);
+    assert_eq!(m_panes.width, 48);
+    assert_eq!(m_icons.y, 0);
+    assert_eq!(m_nav.y, m_icons.bottom());
+    assert_eq!(m_panes.y, m_nav.bottom());
+    assert!(m_panes.height >= 8);
+
+    // 16:9 standard (120x34): horizontal split with 20% sidebar
+    assert_eq!(VimaiApp::viewport_class(120), ViewportClass::Standard);
+    let std_area = Rect::new(0, 0, 120, 33);
+    let (s_icons, s_nav, s_panes) = VimaiApp::compute_body_layout(std_area);
+    assert_eq!(s_icons.width, s_nav.width);
+    assert_eq!(s_icons.width, 24);
+    assert_eq!(s_panes.width, 96);
+
+    // 32:9 ultrawide (320x45): sidebar capped neatly instead of bloating to 64 cols
+    assert_eq!(VimaiApp::viewport_class(320), ViewportClass::Ultrawide);
+    let ultra = Rect::new(0, 0, 320, 44);
+    let (u_icons, u_nav, u_panes) = VimaiApp::compute_body_layout(ultra);
+    assert_eq!(u_icons.width, u_nav.width);
+    assert_eq!(u_icons.width, 44);
+    assert_eq!(u_panes.width, 276);
+
+    // Explicit resize above 22% still expands sidebar on ultrawide
+    let (_, u_resized_nav, _) = VimaiApp::compute_body_layout_with_width(ultra, 30);
+    assert!(u_resized_nav.width > 44);
+
+    // Width-adaptive status bar never exceeds screen budget on mobile and adds shortcuts on 32:9
+    let cfg = Config::default();
+    let mobile_bar: String = VimaiApp::build_status_bar_line_for_width(&cfg, 48)
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(mobile_bar.width() <= 48, "mobile bar overflowed: '{}'", mobile_bar);
+    assert!(mobile_bar.contains("alt+m"));
+
+    let ultra_bar: String = VimaiApp::build_status_bar_line_for_width(&cfg, 320)
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(ultra_bar.contains("Palette alt+p"));
+    assert!(ultra_bar.contains("A11y F1"));
+
+    // End-to-end render smoke check across mobile, 16:9, and 32:9 viewports
+    let dir = tempdir().unwrap();
+    let mut app = VimaiApp::new(dir.path()).unwrap();
+    for (w, h) in [(48u16, 24u16), (120, 34), (320, 45)] {
+        let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+        terminal.draw(|f| app.render(f)).unwrap();
+    }
+}

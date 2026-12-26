@@ -5,8 +5,10 @@ use ratatui::{
 
 use crate::config::Config;
 use crate::ui::{icons::DEFAULT_SEPARATOR, UiTheme};
+use unicode_width::UnicodeWidthStr;
 
 use super::super::types::VimaiApp;
+use super::routing::ViewportClass;
 
 impl VimaiApp {
     pub fn build_shortcut_help_lines(config: &Config) -> Vec<String> {
@@ -133,6 +135,11 @@ impl VimaiApp {
     }
 
     pub fn build_status_bar_line<'a>(config: &Config) -> Line<'a> {
+        Self::build_status_bar_line_for_width(config, u16::MAX)
+    }
+
+    /// Builds a width-adaptive status bar for mobile, 16:9 desktop, and 32:9 ultrawide screens.
+    pub fn build_status_bar_line_for_width<'a>(config: &Config, max_width: u16) -> Line<'a> {
         let theme = UiTheme::from_config(&config.accessibility);
         let (badge_style, label_style, key_style, sep_style) = if theme.high_contrast {
             (
@@ -151,28 +158,55 @@ impl VimaiApp {
         };
 
         let mut spans = vec![Span::styled(" VIMAI ", badge_style)];
+        let mut used_w = " VIMAI ".width();
+        let budget = max_width as usize;
         let a11y_badge_style =
             Style::default().bg(Color::Yellow).fg(Color::Black).add_modifier(Modifier::BOLD);
 
         if config.accessibility.high_contrast {
             spans.push(Span::styled(" [WCAG AAA] ", a11y_badge_style));
+            used_w += " [WCAG AAA] ".width();
         } else if config.accessibility.enabled {
             spans.push(Span::styled(" [A11y: ON] ", a11y_badge_style));
+            used_w += " [A11y: ON] ".width();
         }
         if config.accessibility.screen_reader_mode {
             spans.push(Span::styled(
                 " [ScreenReader] ",
                 Style::default().bg(Color::Cyan).fg(Color::Black).add_modifier(Modifier::BOLD),
             ));
+            used_w += " [ScreenReader] ".width();
         }
         if config.accessibility.reduced_motion {
             spans.push(Span::styled(
                 " [ReducedMotion] ",
                 Style::default().bg(Color::White).fg(Color::Black).add_modifier(Modifier::BOLD),
             ));
+            used_w += " [ReducedMotion] ".width();
         }
 
-        for (idx, (label, key)) in Self::status_bar_items(config).into_iter().enumerate() {
+        let items: Vec<(&'static str, String)> = match ViewportClass::from_width(max_width) {
+            ViewportClass::Mobile => vec![
+                ("Pal ", "alt+p".to_string()),
+                ("Help ", "alt+m".to_string()),
+                ("Quit ", "alt+q".to_string()),
+            ],
+            ViewportClass::Standard => Self::status_bar_items(config),
+            ViewportClass::Ultrawide => {
+                let mut all = Self::status_bar_items(config);
+                all.push(("Palette ", "alt+p".to_string()));
+                all.push(("Save ", "alt+s".to_string()));
+                all.push(("A11y ", "F1".to_string()));
+                all
+            }
+        };
+
+        for (idx, (label, key)) in items.into_iter().enumerate() {
+            let sep_text = if idx == 0 { " " } else { " | " };
+            let item_w = sep_text.width() + label.width() + key.width();
+            if used_w + item_w > budget {
+                break;
+            }
             spans.push(if idx == 0 {
                 Span::raw(" ")
             } else {
@@ -180,6 +214,7 @@ impl VimaiApp {
             });
             spans.push(Span::styled(label, label_style));
             spans.push(Span::styled(key, key_style));
+            used_w += item_w;
         }
 
         Line::from(spans)

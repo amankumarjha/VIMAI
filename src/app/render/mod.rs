@@ -59,7 +59,7 @@ impl VimaiApp {
             );
         }
 
-        let status_line = Self::build_status_bar_line(&self.config);
+        let status_line = Self::build_status_bar_line_for_width(&self.config, size.width);
         let status_style = Style::default().bg(theme.bg_status_bar).fg(theme.fg_primary);
         f.render_widget(Paragraph::new(status_line).style(status_style), status_area);
 

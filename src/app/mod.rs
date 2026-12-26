@@ -20,6 +20,7 @@ use crate::plugins::SidebarHost;
 use crate::session::SessionManager;
 use crate::state::load_state;
 
+pub use labels::routing::ViewportClass;
 pub use panes::TabClickAction;
 pub use types::{
     AccessibilityHelpPopup, FlowCanvasMode, LivePoliteness, OpenFilePopup, OpenFolderPopup,
