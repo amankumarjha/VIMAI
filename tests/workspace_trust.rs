@@ -167,7 +167,7 @@ fn sandbox_args_mount_only_workspace_and_drop_host_network() {
     env.insert("VIMAI_HOOK_EVENT".to_string(), "Stop".to_string());
     let cmd = vec!["vimai".to_string()];
 
-    let args = build_sandbox_args(cwd, true, "vimai:sandbox", "none", &cmd, &env, true);
+    let args = build_sandbox_args(cwd, true, "vimai:prod", "none", &cmd, &env, true);
     assert!(args.contains(&"--network=none".to_string()));
     assert!(!args.iter().any(|a| a.contains("network=host")));
     assert!(args.contains(&"--userns=keep-id".to_string()));

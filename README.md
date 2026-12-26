@@ -45,7 +45,7 @@
 - **Inotify Live File Watcher**: Linux `inotify` tracking for external edits and atomic renames with silent `:checktime` reloads while protecting dirty/modified buffers.
 - **Automated Vim Swap File Cleanup**: Cleans stale `.swp`/`.swo`/`.swn`/`.viminfo.tmp` files across workspace and standard swap directories while protecting dirty active buffers.
 - **WCAG 2.1/2.2 Accessibility**: High-contrast mode (`>= 7:1`), screen-reader plain headers and semantic roles, reduced-motion mode, landmark skipping (`F6`), live status region, terminal bell alerts, and OSC 9/777 notifications.
-- **Containerized Workflow**: Multi-stage `Dockerfile` (`base`, `dev`, `builder`, `prod`), Compose configs (`dev`, `uat`, `prod`), and Podman/Docker-aware `Makefile`.
+- **Containerized Workflow**: Multi-stage `Dockerfile` (`base`, `dev`, `builder`, `prod`) and a single Podman/Docker-aware `make prod` target.
 
 ---
 
@@ -127,34 +127,11 @@ The `Makefile` automatically detects **Podman** (preferred on Linux, adding `--u
 - **Container Engine**: [Podman](https://podman.io/) or [Docker](https://www.docker.com/).
 - No local Rust installation is required when building/running through `Makefile` targets.
 
-### Host UID/GID Mapping for Compose
-
-Docker Compose files use `user: "${VIMAI_UID:-1000}:${VIMAI_GID:-1000}"`. If your host UID/GID is not `1000:1000`, export both variables before running Compose:
-
-```bash
-export VIMAI_UID="$(id -u)"
-export VIMAI_GID="$(id -g)"
-docker compose -f docker-compose.dev.yml up
-```
-
-### Makefile Targets
+### Makefile Target
 
 | Target | Description |
 |---|---|
-| `make build-native` | Builds the native release binary on the host (`cargo build --release`). |
-| `make run` | Runs the native binary directly on the host (`cargo run --release`). |
-| `make install` | Installs the native `vimai` binary via `cargo install --path . --locked`. |
-| `make sandbox-build` | Builds the isolated sandbox container image (`vimai:sandbox`, `--target prod`). |
-| `make sandbox` | Launches VIMAI inside the isolated container: mounts **only** `$(CURDIR)` (no `$HOME` mount), uses `--network=$(SANDBOX_NETWORK)` (default `none`, never `host`), matches UID/GID with `--userns=keep-id`, and sets `VIMAI_SANDBOX=1`. |
-| `make sandbox-shell` | Opens an interactive `bash` shell inside the isolated sandbox container. |
-| `make build` | Builds the slim production image (`vimai:prod`, `--target prod`), passing `INSTALL_PLAYWRIGHT_BROWSERS` (default `0`). |
-| `make dev` / `make prod` | Runs `clean-prod` and `build`, then launches `vimai:prod` (`vimai-prod`) interactively with host networking, UID/GID mapping, optional `OPENAI_*` env vars, and workspace/home bind-mounts. |
-| `make dev-build` | Builds the dev image (`vimai-dev-env`, `--target dev`), which includes `cargo-watch`, Node.js/npm, `@fission-ai/openspec`, and `@playwright/mcp`. |
-| `make shell` | Depends on `dev-build`; opens an interactive `bash` shell inside `vimai-dev-env` with cached Cargo registry and target volumes (where you can run `cargo watch` manually if desired). |
-| `make test` | Depends on `dev-build`; runs `cargo test` inside `vimai-dev-env` with `--pids-limit=4096`. |
-| `make check` | Depends on `dev-build`; runs `cargo check` inside `vimai-dev-env` using cached Cargo volumes. |
-| `make clean-prod` | Removes any existing `vimai-prod` container. |
-| `make clean` | Runs `clean-prod` and prunes dangling container images. |
+| `make prod` | Removes any stale `vimai-prod` container, builds `vimai:prod` (`--target prod`, honoring `INSTALL_PLAYWRIGHT_BROWSERS=0`), and launches it interactively with host networking, UID/GID mapping, optional `OPENAI_*` env vars, and workspace/home bind-mounts. |
 
 ### Dockerfile Stages
 
@@ -164,22 +141,13 @@ docker compose -f docker-compose.dev.yml up
 3. `builder`: Copies `src/`, `tests/`, and `prompt.md` and builds the release binary.
 4. `prod` (`debian:trixie-slim`): Installs runtime tools (including `bash`, `util-linux`, `nodejs`, `npm`, `@fission-ai/openspec`, `@playwright/mcp`, and Chromium when `INSTALL_PLAYWRIGHT_BROWSERS=1`), copies the release binary to `/usr/local/bin/vimai`, copies `vimai.toml` and `prompt.md` into `/usr/local/share/vimai/`, `/etc/vimai/`, and `/tmp/vimai-home/.vimai/`, and runs `vimai` as system user `vimai`.
 
-### Docker Compose Environments
-
-All four main Compose files use Podman-oriented settings (`userns_mode: keep-id`, `:z` volume suffix, `label=disable`) and set `HOME=/tmp/vimai-home`:
-- `docker-compose.yml`: Targets `dev` stage (image `vimai:dev`, container `vimai-dev`, host networking, Cargo cache volumes, runs `cargo watch`).
-- `docker-compose.dev.yml`: Same as above plus `VIMAI_WORKSPACE_NAME`.
-- `docker-compose.uat.yml`: Targets `prod` stage (image `vimai:uat`, container `vimai-uat`, plus `VIMAI_WORKSPACE_NAME`).
-- `docker-compose.prod.yml`: Targets `prod` stage (image `vimai:prod`, container `vimai-prod`, plus `VIMAI_WORKSPACE_NAME`).
-- `docker-compose.sandbox.yml`: **Strict isolation profile** (`target: prod`, `image: vimai:sandbox`, `network_mode: none` unless `VIMAI_SANDBOX_NETWORK` is overridden, `pids_limit: 512`, mounts **only** the workspace folder with no `$HOME` mount, sets `VIMAI_SANDBOX=1`).
-
 ### Workspace Trust & Sandboxing (Normal vs Untrusted Mode)
 
-- **Day-to-day (Normal mode):** Run `vimai` natively on the host (`make install` or `cargo run --release`). When opening a workspace containing executable repo-local files (`.claude/settings*.json` shell hooks, `.mcp.json` servers, `flows/*.json` `Program` cards, or non-builtin `vimai.toml` `[hooks].post_prompt`), VIMAI starts in **Restricted** mode and displays a **Workspace Trust** dialog ([src/trust.rs](src/trust.rs), [src/app/popups/trust.rs](src/app/popups/trust.rs)):
+- **Day-to-day (Normal mode):** Run `vimai` natively on the host (`cargo run --release` or `cargo install --path . --locked`). When opening a workspace containing executable repo-local files (`.claude/settings*.json` shell hooks, `.mcp.json` servers, `flows/*.json` `Program` cards, or non-builtin `vimai.toml` `[hooks].post_prompt`), VIMAI starts in **Restricted** mode and displays a **Workspace Trust** dialog ([src/trust.rs](src/trust.rs), [src/app/popups/trust.rs](src/app/popups/trust.rs)):
   1. **`1` / `t` (Trust):** Persists the canonical workspace path in `$XDG_CONFIG_HOME/vimai/trusted_workspaces.json` (outside the repository) and enables native execution.
   2. **`2` / `s` (Sandbox):** Keeps the editor native while running repo-local shell hooks and `Program` cards inside `podman`/`docker` (`--network=none`, workspace-only bind mount, no `$HOME`, `--userns=keep-id`, `VIMAI_SANDBOX=1`).
   3. **`3` / `d` / `Esc` (Restricted):** Blocks repo-local shell hooks, MCP tools, and `Program` cards for the session while keeping editing, Explorer, Search, Git, and `builtin:flowgraph` working.
-- **Full Sandbox mode:** Run `make sandbox`, `vimai --sandbox`, or `docker compose -f docker-compose.sandbox.yml up` to isolate the entire TUI inside a container (`VIMAI_SANDBOX_NETWORK` defaults to `none` and rejects `host`).
+- **Full Sandbox mode:** Run `vimai --sandbox` to isolate the entire TUI inside the `vimai:prod` container (`VIMAI_SANDBOX_NETWORK` defaults to `none` and rejects `host`; override image with `VIMAI_SANDBOX_IMAGE`).
 - Trust can be updated anytime via the Command Palette (`Workspace: Trust`, `Workspace: Sandbox Exec`, `Workspace: Revoke Trust`).
 
 ---
@@ -192,11 +160,8 @@ All four main Compose files use Podman-oriented settings (`userns_mode: keep-id`
 git clone https://github.com/your-username/VIMAI.git
 cd VIMAI
 
-# Build and run the container image
-make dev
-
-# Or drop into the dev shell (includes cargo-watch)
-make shell
+# Build and run the production container
+make prod
 ```
 
 ### Natively with Cargo
@@ -513,8 +478,7 @@ Default `base_shortcut` is `alt`.
 VIMAI/
 ├── Cargo.toml                  # Crate metadata, deps, and integration test targets
 ├── Dockerfile                  # 4-stage build (base, dev, builder, prod)
-├── Makefile                    # Podman/Docker-aware build, run, shell, test, check
-├── docker-compose*.yml         # Default, dev, uat, and prod compose configs
+├── Makefile                    # Single `make prod` Podman/Docker build-and-run target
 ├── vimai.toml                  # Default workspace, shortcut, editor, hooks, and a11y config
 ├── prompt.md                   # AI Coder prompt templates loaded by PromptBook
 ├── .mcp.json                   # MCP server definitions (Playwright MCP)
@@ -576,12 +540,6 @@ VIMAI/
 
 ## Running Tests
 
-Run inside the dev container:
-```bash
-make test
-```
-
-Or run natively with Cargo:
 ```bash
 cargo test
 ```

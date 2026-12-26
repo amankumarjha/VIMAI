@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub const DEFAULT_SANDBOX_IMAGE: &str = "vimai:sandbox";
+pub const DEFAULT_SANDBOX_IMAGE: &str = "vimai:prod";
 pub const DEFAULT_SANDBOX_NETWORK: &str = "none";
 
 pub fn detect_container_runtime() -> Option<(String, bool)> {
@@ -205,7 +205,7 @@ pub fn launch_sandboxed_app(cwd: &Path, extra_args: &[String]) -> Result<(), Str
         Ok(())
     } else {
         Err(format!(
-            "Sandbox exited with status {:?} (build the image first with `make sandbox-build`)",
+            "Sandbox exited with status {:?} (build the image first with `make prod`)",
             status.code()
         ))
     }
