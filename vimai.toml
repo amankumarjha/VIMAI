@@ -180,3 +180,7 @@ default_path = "."
 [workspace]
 default_path = "."
 base_path = "."
+
+[hooks]
+# Executed in the background after every AI Coder prompt (use "builtin:flowgraph" or any shell command).
+post_prompt = ["builtin:flowgraph"]
