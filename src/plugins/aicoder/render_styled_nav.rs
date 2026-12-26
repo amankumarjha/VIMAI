@@ -127,10 +127,16 @@ impl AiCoderPlugin {
                 } else {
                     (GLYPH_BULLET_INACTIVE, theme.fg_muted, theme.fg_muted)
                 };
-                let card_desc = if flow.card_count == 1 {
-                    "1 card".to_string()
+                let short_name = flow.filename.strip_suffix(".json").unwrap_or(&flow.filename);
+                let count_tag = format!(" ({})", flow.card_count);
+                let active_dot = if is_cur { " •" } else { "" };
+                let avail = max_w.saturating_sub(6 + count_tag.len() + active_dot.len()).max(8);
+                let display_name = if short_name.chars().count() > avail {
+                    let keep = avail - 1;
+                    let skip = short_name.chars().count() - keep;
+                    format!("…{}", short_name.chars().skip(skip).collect::<String>())
                 } else {
-                    format!("{} cards", flow.card_count)
+                    short_name.to_string()
                 };
 
                 if self.is_renaming_flow
@@ -138,9 +144,9 @@ impl AiCoderPlugin {
                 {
                     lines.push(Line::from(vec![
                         Span::styled(marker, marker_style),
-                        Span::raw("    "),
+                        Span::raw("  "),
                         Span::styled(
-                            "Rename Flow: ",
+                            "Rename: ",
                             Style::default().fg(theme.fg_focus).add_modifier(Modifier::BOLD),
                         ),
                         Span::styled(
@@ -151,7 +157,7 @@ impl AiCoderPlugin {
                 } else {
                     let mut spans = vec![
                         Span::styled(marker, marker_style),
-                        Span::styled("    ", theme.apply_row_bg(Style::default(), is_cursor)),
+                        Span::styled("  ", theme.apply_row_bg(Style::default(), is_cursor)),
                         Span::styled(
                             bullet,
                             theme.apply_row_bg(
@@ -161,7 +167,7 @@ impl AiCoderPlugin {
                         ),
                         Span::styled(" ", theme.apply_row_bg(Style::default(), is_cursor)),
                         Span::styled(
-                            flow.filename.clone(),
+                            display_name,
                             theme.apply_row_bg(
                                 Style::default()
                                     .fg(if is_cursor { theme.fg_focus } else { title_color })
@@ -174,13 +180,13 @@ impl AiCoderPlugin {
                             ),
                         ),
                         Span::styled(
-                            format!(" ({})", card_desc),
+                            count_tag,
                             theme.apply_row_bg(Style::default().fg(theme.fg_muted), is_cursor),
                         ),
                     ];
                     if is_cur {
                         spans.push(Span::styled(
-                            " [Active]",
+                            active_dot,
                             theme.apply_row_bg(
                                 Style::default()
                                     .fg(theme.fg_success)

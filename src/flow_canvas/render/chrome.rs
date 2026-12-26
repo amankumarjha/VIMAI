@@ -20,28 +20,47 @@ pub(super) fn render_toolbar(
     } else {
         theme.ui.fg_muted
     };
-    let palette = [
-        Color::Green,
-        Color::Cyan,
-        Color::LightYellow,
-        Color::LightGreen,
-        Color::LightMagenta,
-        Color::LightMagenta,
-        Color::White,
-        Color::Cyan,
-        delete_flow_color,
-    ];
+    let palette = if canvas.is_code_graph {
+        vec![
+            Color::Rgb(80, 210, 145),
+            Color::Rgb(160, 174, 198),
+            Color::White,
+            Color::Rgb(160, 174, 198),
+            Color::Rgb(102, 217, 239),
+        ]
+    } else {
+        vec![
+            Color::Green,
+            Color::Cyan,
+            Color::LightYellow,
+            Color::LightGreen,
+            Color::LightMagenta,
+            Color::LightMagenta,
+            Color::White,
+            Color::Cyan,
+            delete_flow_color,
+        ]
+    };
 
     let (buttons, sep_row) = canvas.toolbar_button_layout(max_w as u16, grid.len() as u16);
     let sep_y = sep_row as usize;
+    let prefix = if canvas.is_code_graph {
+        "Graph  "
+    } else {
+        "Flow Bar: "
+    };
 
     stamp_grid(
         grid,
         2,
         0,
-        "Flow Bar: ",
+        prefix,
         Style::default()
-            .fg(if theme.hc { Color::Yellow } else { Color::LightCyan })
+            .fg(if theme.hc {
+                Color::Yellow
+            } else {
+                Color::Rgb(102, 217, 239)
+            })
             .add_modifier(Modifier::BOLD),
         max_w,
     );
@@ -58,11 +77,35 @@ pub(super) fn render_toolbar(
         );
     }
 
+    if canvas.is_code_graph && max_w >= 48 {
+        let stats = format!(" {} ", canvas.flow_name);
+        let stats_w = stats.chars().count();
+        let sx = max_w.saturating_sub(stats_w + 1);
+        if sx > 60 {
+            stamp_grid(
+                grid,
+                sx,
+                0,
+                &stats,
+                Style::default().fg(if theme.hc {
+                    Color::White
+                } else {
+                    Color::Rgb(138, 152, 178)
+                }),
+                max_w,
+            );
+        }
+    }
+
     if sep_y < grid.len() {
         let m = canvas.scroll_metrics_for(max_w as u16, grid.len() as u16);
         let eff_sx = canvas.scroll_x.min(m.max_scroll_x) as usize;
         let eff_sy = canvas.scroll_y.min(m.max_scroll_y) as usize;
-        let sep_style = Style::default().fg(if theme.hc { Color::White } else { Color::DarkGray });
+        let sep_style = Style::default().fg(if theme.hc {
+            Color::White
+        } else {
+            Color::Rgb(48, 56, 74)
+        });
         let sep_ch = theme.ui.separator_char();
         for x in 0..max_w.min(grid[sep_y].len()) {
             let wx = (x + eff_sx) as u16;
@@ -72,7 +115,10 @@ pub(super) fn render_toolbar(
                 .iter()
                 .any(|c| wx >= c.x && wx < c.x + c.width && wy >= c.y && wy < c.y + c.height);
             if !in_card && (grid[sep_y][x].ch == ' ' || grid[sep_y][x].ch == '·') {
-                grid[sep_y][x] = GridCell { ch: sep_ch, style: sep_style };
+                grid[sep_y][x] = GridCell {
+                    ch: sep_ch,
+                    style: sep_style,
+                };
             }
         }
     }
@@ -94,8 +140,16 @@ pub(super) fn render_scrollbars(
     let hy = m.hbar_y as usize;
     let top = m.content_top as usize;
 
-    let dim_style = Style::default().fg(theme.ui.fg_border);
-    let active_color = if theme.hc { Color::Yellow } else { Color::Cyan };
+    let dim_style = Style::default().fg(if theme.hc {
+        Color::White
+    } else {
+        Color::Rgb(54, 64, 84)
+    });
+    let active_color = if theme.hc {
+        Color::Yellow
+    } else {
+        Color::Rgb(102, 217, 239)
+    };
     let active_style = Style::default().fg(active_color).add_modifier(Modifier::BOLD);
     let (up_ch, dn_ch, lf_ch, rt_ch, thumb_ch, track_ch, corner_ch) = if theme.sr {
         ('^', 'v', '<', '>', '#', '.', '+')

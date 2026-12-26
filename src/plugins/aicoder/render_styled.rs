@@ -74,11 +74,26 @@ impl AiCoderPlugin {
                 theme.fg_muted,
             );
         } else if self.active_section == AiCoderSection::AddFlow {
-            lines.extend(self.custom_flow_workflow.render_styled_card_details(
-                max_w,
-                self.is_editing_custom_flow,
-                self.custom_flow_cursor,
-            ));
+            if self.selected == 0 && self.has_flow_graph() && !self.is_editing_custom_flow {
+                lines.push(Line::from(Span::styled(
+                    "Code Graph active",
+                    Style::default()
+                        .fg(theme.fg_accent)
+                        .add_modifier(Modifier::BOLD),
+                )));
+                for hint in wrap_text_line("Select a file node or press Enter to open it.", max_w) {
+                    lines.push(Line::from(Span::styled(
+                        hint,
+                        Style::default().fg(theme.fg_muted),
+                    )));
+                }
+            } else {
+                lines.extend(self.custom_flow_workflow.render_styled_card_details(
+                    max_w,
+                    self.is_editing_custom_flow,
+                    self.custom_flow_cursor,
+                ));
+            }
         } else {
             let prompt_desc = match self.active_section {
                 AiCoderSection::Summarize => "Default Copilot /summarize prompt",

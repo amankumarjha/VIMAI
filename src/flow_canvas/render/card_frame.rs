@@ -9,6 +9,15 @@ use super::card_body::render_standard_card_body;
 use super::loop_overlay::render_loop_container_body;
 use super::{CanvasRenderTheme, RenderViewport};
 
+fn code_graph_role_color(subtitle: &str) -> Color {
+    match subtitle {
+        "ENTRY" => Color::Rgb(80, 210, 145),
+        "EXIT" => Color::Rgb(235, 110, 130),
+        "ENTRY/EXIT" => Color::Rgb(245, 200, 95),
+        _ => Color::Rgb(88, 108, 142),
+    }
+}
+
 pub(super) fn render_material_card(
     card: &FlowCard,
     canvas: &AgentFlowCanvas,
@@ -21,7 +30,15 @@ pub(super) fn render_material_card(
         matches!(canvas.drag_state, DragState::Card { ref card_id, .. } if card_id == &card.id);
 
     let is_shared = canvas.is_card_shared_session(&card.id);
-    let status_color = resolve_card_status_color(card, is_selected, is_shared, theme);
+    let status_color = if canvas.is_code_graph && !theme.hc {
+        if is_selected {
+            Color::Rgb(102, 217, 239)
+        } else {
+            code_graph_role_color(&card.subtitle)
+        }
+    } else {
+        resolve_card_status_color(card, is_selected, is_shared, theme)
+    };
     let border_style = if is_dragging {
         Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD)
     } else if is_selected {
@@ -39,8 +56,12 @@ pub(super) fn render_material_card(
 
     let bg_style = if theme.hc {
         Style::default().bg(Color::Black).fg(Color::White)
-    } else {
+    } else if theme.sr {
         Style::default().bg(Color::Reset)
+    } else if is_selected {
+        Style::default().bg(Color::Rgb(30, 42, 64))
+    } else {
+        Style::default().bg(Color::Rgb(21, 26, 38))
     };
     for row in 0..ch {
         for col in 0..cw {
@@ -48,7 +69,7 @@ pub(super) fn render_material_card(
         }
     }
 
-    render_card_header(card, canvas, grid, cx, cy, cw, is_selected, border_style, vp, theme);
+    render_card_header(card, canvas, grid, cx, cy, cw, is_selected, border_style, bg_style, vp, theme);
 
     let vert_char = if theme.sr {
         if is_selected { '#' } else { '|' }
@@ -57,10 +78,11 @@ pub(super) fn render_material_card(
     } else {
         '│'
     };
+    let frame_style = border_style.bg(bg_style.bg.unwrap_or(Color::Reset));
     for row in 1..(ch - 1) {
         let wy = cy + row;
-        vp.plot(grid, cx, wy, vert_char, border_style);
-        vp.plot(grid, cx + cw - 1, wy, vert_char, border_style);
+        vp.plot(grid, cx, wy, vert_char, frame_style);
+        vp.plot(grid, cx + cw - 1, wy, vert_char, frame_style);
     }
 
     if card.is_expanded_loop() && ch >= 5 {
@@ -77,11 +99,11 @@ pub(super) fn render_material_card(
     } else {
         ('╰', '╯', '─')
     };
-    vp.plot(grid, cx, gy_bottom, bot_l, border_style);
+    vp.plot(grid, cx, gy_bottom, bot_l, frame_style);
     for col in 1..(cw - 1) {
-        vp.plot(grid, cx + col, gy_bottom, bot_dash, border_style);
+        vp.plot(grid, cx + col, gy_bottom, bot_dash, frame_style);
     }
-    vp.plot(grid, cx + cw - 1, gy_bottom, bot_r, border_style);
+    vp.plot(grid, cx + cw - 1, gy_bottom, bot_r, frame_style);
 }
 
 fn resolve_card_status_color(
@@ -126,17 +148,29 @@ fn render_card_header(
     cw: i32,
     is_selected: bool,
     border_style: Style,
+    bg_style: Style,
     vp: RenderViewport,
     theme: CanvasRenderTheme,
 ) {
-    let (raw_badge_text, badge_color) = card.badge();
-    let badge_text = if raw_badge_text.is_empty() && (theme.sr || theme.roles) && cw >= 24 {
+    let surface_bg = bg_style.bg.unwrap_or(Color::Reset);
+    let border_style = border_style.bg(surface_bg);
+    let (raw_badge_text, raw_badge_color) = if canvas.is_code_graph {
+        if !card.subtitle.is_empty() {
+            (card.subtitle.as_str(), code_graph_role_color(&card.subtitle))
+        } else {
+            ("", Color::Reset)
+        }
+    } else {
+        card.badge()
+    };
+    let badge_text = if raw_badge_text.is_empty() && (theme.sr || theme.roles) && cw >= 24 && !canvas.is_code_graph {
         "[PENDING]"
     } else {
         raw_badge_text
     };
     let badge_style = Style::default()
-        .fg(if theme.hc && badge_color == Color::Blue { Color::White } else { badge_color })
+        .bg(surface_bg)
+        .fg(if theme.hc && raw_badge_color == Color::Blue { Color::White } else { raw_badge_color })
         .add_modifier(Modifier::BOLD);
 
     let (top_left, top_right) = if theme.sr {
@@ -181,31 +215,19 @@ fn render_card_header(
 
     vp.stamp(grid, cx, cy, top_left, border_style, cx + cw);
     let title_x = cx + top_left.width() as i32;
-    let title_style = if is_selected {
-        Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
-    } else {
-        Style::default().fg(Color::White).add_modifier(Modifier::BOLD)
-    };
+    let title_style = Style::default()
+        .bg(surface_bg)
+        .fg(if is_selected { Color::Yellow } else { Color::White })
+        .add_modifier(Modifier::BOLD);
     if cw > 6 {
         vp.stamp(grid, title_x, cy, &base_title, title_style, cx + cw - 1);
         if !suffix_text.is_empty() {
             let suffix_style = match card.card_kind {
-                CardKind::Condition => {
-                    Style::default().fg(Color::LightYellow).add_modifier(Modifier::BOLD)
-                }
-                CardKind::Loop => {
-                    Style::default().fg(Color::LightGreen).add_modifier(Modifier::BOLD)
-                }
+                CardKind::Condition => Style::default().bg(surface_bg).fg(Color::LightYellow).add_modifier(Modifier::BOLD),
+                CardKind::Loop => Style::default().bg(surface_bg).fg(Color::LightGreen).add_modifier(Modifier::BOLD),
                 CardKind::Task => title_style,
             };
-            vp.stamp(
-                grid,
-                title_x + base_title.width() as i32,
-                cy,
-                &suffix_text,
-                suffix_style,
-                cx + cw - 1,
-            );
+            vp.stamp(grid, title_x + base_title.width() as i32, cy, &suffix_text, suffix_style, cx + cw - 1);
         }
     }
 

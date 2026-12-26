@@ -85,19 +85,29 @@ impl AgentFlowCanvas {
         }
     }
 
-    /// Computes word-wrapped Flow Bar button coordinates `(x, y, label, action_idx)` and separator row.
+    /// Computes word-wrapped toolbar button coordinates `(x, y, label, action_idx)` and separator row.
     pub fn toolbar_button_layout(
         &self,
         max_w: u16,
         max_h: u16,
     ) -> (Vec<(u16, u16, String, usize)>, u16) {
         let max_toolbar_rows = (max_h as usize).saturating_sub(4).max(1);
+        let zoom_btn = format!("[{} (0)]", self.zoom_level.label());
+        if self.is_code_graph {
+            let actions = [
+                "[Open File (Enter)]".to_string(),
+                "[Zoom- (-)]".to_string(),
+                zoom_btn,
+                "[Zoom+ (+)]".to_string(),
+                "[Layout (a)]".to_string(),
+            ];
+            return layout_toolbar_buttons("Graph  ", actions, max_w, max_toolbar_rows);
+        }
         let run_btn = if self.is_running {
             "[Running Flow...]"
         } else {
             "[Run Flow (r)]"
         };
-        let zoom_btn = format!("[{} (0)]", self.zoom_level.label());
         let delete_flow_btn = if self.cards.is_empty() {
             "[Delete Flow]".to_string()
         } else {

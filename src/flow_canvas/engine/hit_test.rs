@@ -120,6 +120,17 @@ impl AgentFlowCanvas {
         for (bx, by, text, idx) in toolbar_buttons {
             let btn_w = unicode_width::UnicodeWidthStr::width(text.as_str()) as u16;
             if rel_y == by && rel_x >= bx && rel_x < bx + btn_w + 2 {
+                if self.is_code_graph {
+                    let action = match idx {
+                        0 => CanvasAction::StatusMessage("Flow run started!".to_string()),
+                        1 => self.zoom_out(),
+                        2 => self.reset_zoom(),
+                        3 => self.zoom_in(),
+                        4 => self.rearrange_cards(),
+                        _ => CanvasAction::None,
+                    };
+                    return (Some(action), sep_y);
+                }
                 let action = match idx {
                     0 => {
                         self.start_pipeline();

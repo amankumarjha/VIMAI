@@ -163,7 +163,7 @@ pub fn render_canvas_with_a11y(
         clip_max_y: m.view_bot as i32,
     };
 
-    if !theme.hc && !theme.sr {
+    if !theme.hc && !theme.sr && !canvas.is_code_graph {
         for (y, row) in grid
             .iter_mut()
             .enumerate()
@@ -176,7 +176,7 @@ pub fn render_canvas_with_a11y(
                 if wx % 6 == 0 && wy % 3 == 0 {
                     *cell = GridCell {
                         ch: '·',
-                        style: Style::default().fg(Color::Rgb(60, 65, 80)),
+                        style: Style::default().fg(Color::Rgb(38, 44, 58)),
                     };
                 }
             }
@@ -202,11 +202,27 @@ pub fn render_canvas_with_a11y(
         );
     }
 
+    let selected_id = canvas.selected_card_id.as_deref();
+    // Draw dimmed/non-selected edges first, then selected card's connected edges on top.
     for edge in &canvas.edges {
-        render_edge_wire(edge, &canvas.cards, canvas.anim_tick, &mut grid, vp, theme);
+        let touches_sel = selected_id == Some(edge.from_id.as_str())
+            || selected_id == Some(edge.to_id.as_str());
+        if !touches_sel {
+            render_edge_wire(edge, &canvas.cards, canvas.anim_tick, &mut grid, vp, theme, canvas.is_code_graph, selected_id);
+        }
     }
     for edge in &canvas.edges {
-        render_edge_label(edge, &canvas.cards, &mut grid, vp, theme);
+        let touches_sel = selected_id == Some(edge.from_id.as_str())
+            || selected_id == Some(edge.to_id.as_str());
+        if touches_sel {
+            render_edge_wire(edge, &canvas.cards, canvas.anim_tick, &mut grid, vp, theme, canvas.is_code_graph, selected_id);
+        }
+    }
+    if !canvas.is_code_graph {
+        let mut occupied = std::collections::HashSet::new();
+        for edge in &canvas.edges {
+            render_edge_label(edge, &canvas.cards, &mut grid, vp, theme, &mut occupied);
+        }
     }
 
     if let DragState::Connecting { from_id: _, start, current } = canvas.drag_state {

@@ -58,6 +58,7 @@ pub struct AgentFlowCanvas {
     pub link_candidates: Vec<LinkCandidate>,
     pub last_clicked_card_id: Option<String>,
     pub last_click_time: Option<std::time::Instant>,
+    pub is_code_graph: bool,
 }
 
 impl Default for AgentFlowCanvas {
@@ -101,6 +102,7 @@ impl AgentFlowCanvas {
             link_candidates: Vec::new(),
             last_clicked_card_id: None,
             last_click_time: None,
+            is_code_graph: false,
         }
     }
 

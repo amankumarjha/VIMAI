@@ -22,7 +22,48 @@ pub(super) fn render_bottom_panel(
     let (sep_y, info_y, hint_y) = (max_h - 3, max_h - 2, max_h - 1);
 
     let sep = theme.ui.separator_line(max_w);
-    stamp_grid(grid, 0, sep_y, &sep, Style::default().fg(theme.ui.fg_border), max_w);
+    let sep_fg = if theme.hc { Color::White } else { Color::Rgb(48, 56, 74) };
+    stamp_grid(grid, 0, sep_y, &sep, Style::default().fg(sep_fg), max_w);
+
+    if canvas.is_code_graph {
+        if let Some(card) = canvas.selected_card() {
+            let role = if card.subtitle.is_empty() { "MODULE" } else { &card.subtitle };
+            let summary_line = format!("{}  ·  {}  ·  {}", card.prompt, role, card.policy);
+            stamp_grid(
+                grid,
+                2,
+                info_y,
+                &summary_line,
+                Style::default()
+                    .fg(if theme.hc { Color::Yellow } else { Color::Rgb(186, 214, 247) })
+                    .add_modifier(Modifier::BOLD),
+                max_w - 2,
+            );
+            let fn_line = format!(
+                "{}   |   Enter: Open File · Arrows: Navigate · a: Layout · +/-: Zoom",
+                card.summary
+            );
+            stamp_grid(
+                grid,
+                2,
+                hint_y,
+                &fn_line,
+                Style::default().fg(if theme.hc { Color::White } else { Color::Rgb(126, 140, 168) }),
+                max_w - 2,
+            );
+        } else {
+            let hints = "Enter: Open File · Arrows: Navigate · a: Layout · +/-: Zoom";
+            stamp_grid(
+                grid,
+                2,
+                info_y,
+                hints,
+                Style::default().fg(if theme.hc { Color::White } else { Color::Rgb(126, 140, 168) }),
+                max_w - 2,
+            );
+        }
+        return;
+    }
 
     if canvas.is_renaming() {
         let msg = format!(
@@ -66,7 +107,7 @@ pub(super) fn render_bottom_panel(
             info_y,
             bottom_prefix,
             Style::default()
-                .fg(if theme.hc { Color::Yellow } else { Color::LightCyan })
+                .fg(if theme.hc { Color::Yellow } else { Color::Rgb(102, 217, 239) })
                 .add_modifier(Modifier::BOLD),
             max_w,
         );
@@ -158,17 +199,24 @@ pub(super) fn render_bottom_panel(
         } else {
             String::new()
         };
-        let badge_sep = if !status_text.is_empty() { " • " } else { "" };
+        let payload_part = if card.payload_kind.badge().is_empty() {
+            String::new()
+        } else {
+            format!(" • {}", card.payload_kind.badge())
+        };
+        let status_part = if status_text.is_empty() {
+            String::new()
+        } else {
+            format!(" • {}", status_text)
+        };
         let card_info = format!(
-            "{}Card: [{}] {}{} • {} • {}{}{}: {}{}{}{}{}",
+            "{}[{}] {}{}{}{}: {}{}{}{}{}",
             role_prefix,
             card.id,
             card.title,
             kind_suffix,
-            card.payload_kind.badge(),
-            status_text,
-            badge_sep,
-            card.payload_kind.label(),
+            payload_part,
+            status_part,
             prompt_desc,
             files_info,
             cron_info,

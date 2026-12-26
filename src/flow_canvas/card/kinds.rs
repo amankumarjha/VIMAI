@@ -145,7 +145,7 @@ impl CardPayloadKind {
 
     pub fn badge(&self) -> &'static str {
         match self {
-            CardPayloadKind::Prompt => "[PROMPT]",
+            CardPayloadKind::Prompt => "",
             CardPayloadKind::Program => "[PROG]",
         }
     }

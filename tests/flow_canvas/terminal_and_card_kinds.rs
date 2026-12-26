@@ -190,7 +190,7 @@ fn test_flow_canvas_render_shows_condition_and_loop_badges() {
     assert!(full_text.contains("[IF]"));
     assert!(full_text.contains("[LOOP]"));
     assert!(full_text.contains("[PROG]"));
-    assert!(full_text.contains("[PROMPT]"));
+    assert!(!full_text.contains("[PROMPT]"));
 }
 
 #[test]

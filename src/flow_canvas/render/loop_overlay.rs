@@ -98,11 +98,13 @@ pub(super) fn render_loop_container_body(
     }
 
     let inner_vp = vp.intersect_world(cx + 1, cy + 2, cx + cw - 1, cy + ch - 1);
+    let selected_id = canvas.selected_card_id.as_deref();
     for edge in &card.inner_edges {
-        render_edge_wire(edge, &card.inner_cards, canvas.anim_tick, grid, inner_vp, theme);
+        render_edge_wire(edge, &card.inner_cards, canvas.anim_tick, grid, inner_vp, theme, canvas.is_code_graph, selected_id);
     }
+    let mut occupied = std::collections::HashSet::new();
     for edge in &card.inner_edges {
-        render_edge_label(edge, &card.inner_cards, grid, inner_vp, theme);
+        render_edge_label(edge, &card.inner_cards, grid, inner_vp, theme, &mut occupied);
     }
     for inner in &card.inner_cards {
         render_material_card(inner, canvas, grid, inner_vp, theme);
