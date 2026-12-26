@@ -6,15 +6,28 @@ use crate::flow_canvas::edge::FlowEdge;
 use crate::flow_canvas::loop_container::topological_order_for;
 
 use super::super::openai::{ChatMessage, DummyOpenAiClient};
-use super::runner::{evaluate_condition_truthiness, run_program_command_with_mode};
-use crate::trust::TrustMode;
+use super::runner::{evaluate_condition_truthiness, execute_file_or_command_in};
 use super::session::{
     build_effective_prompt, collect_parent_session_in, parse_loop_repeat_count, push_session_turn,
     run_prompt_in_session,
 };
 
+fn run_program_command(
+    prompt: &str,
+    files: &[String],
+    cwd: Option<&Path>,
+    empty_fallback: &str,
+) -> (String, Result<String, String>) {
+    let cmd = if prompt.trim().is_empty() && files.is_empty() {
+        empty_fallback
+    } else {
+        prompt
+    };
+    let res = execute_file_or_command_in(cmd, files, cwd);
+    (cmd.to_string(), res)
+}
+
 /// Recursively executes a graph level (outer canvas or inner Loop sub-DAG).
-#[allow(clippy::too_many_arguments)]
 pub(super) fn execute_graph(
     cards: &mut [FlowCard],
     edges: &mut [FlowEdge],
@@ -23,7 +36,6 @@ pub(super) fn execute_graph(
     file_path: Option<&Path>,
     base_session: &[ChatMessage],
     card_sessions: &mut HashMap<String, Vec<ChatMessage>>,
-    trust_mode: TrustMode,
 ) -> String {
     let mut last_res = String::new();
     let (topo_order, _) = topological_order_for(cards, edges);
@@ -40,9 +52,9 @@ pub(super) fn execute_graph(
         let files = cards[idx].files.clone();
 
         let (response, summary_text) = match card_kind {
-            CardKind::Condition => execute_condition_card(&prompt, payload_kind, &files, cwd, openai, file_path, &mut session, trust_mode),
-            CardKind::Task => execute_task_card(&prompt, payload_kind, &files, cwd, openai, file_path, &mut session, trust_mode),
-            CardKind::Loop => execute_loop_card(&mut cards[idx], &prompt, payload_kind, &files, cwd, openai, file_path, &mut session, trust_mode),
+            CardKind::Condition => execute_condition_card(&prompt, payload_kind, &files, cwd, openai, file_path, &mut session),
+            CardKind::Task => execute_task_card(&prompt, payload_kind, &files, cwd, openai, file_path, &mut session),
+            CardKind::Loop => execute_loop_card(&mut cards[idx], &prompt, payload_kind, &files, cwd, openai, file_path, &mut session),
         };
 
         card_sessions.insert(id.clone(), session);
@@ -68,10 +80,9 @@ fn execute_condition_card(
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &mut Vec<ChatMessage>,
-    trust_mode: TrustMode,
 ) -> (String, String) {
     if payload_kind == CardPayloadKind::Program {
-        let (cmd, result) = run_program_command_with_mode(prompt, files, cwd, "true", trust_mode);
+        let (cmd, result) = run_program_command(prompt, files, cwd, "true");
         let (is_true, exec_res) = match result {
             Ok(out) => (evaluate_condition_truthiness(&out), out),
             Err(err) => (false, err),
@@ -119,7 +130,6 @@ fn execute_condition_card(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn execute_task_card(
     prompt: &str,
     payload_kind: CardPayloadKind,
@@ -128,10 +138,9 @@ fn execute_task_card(
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &mut Vec<ChatMessage>,
-    trust_mode: TrustMode,
 ) -> (String, String) {
     if payload_kind == CardPayloadKind::Program {
-        let (_, exec_res) = run_program_command_with_mode(prompt, files, cwd, "", trust_mode);
+        let (_, exec_res) = run_program_command(prompt, files, cwd, "");
         let (response, summary) = match exec_res {
             Ok(out) => (
                 format!("### Execution Completed: `{}`\n\nOutput:\n{}", prompt, out),
@@ -167,7 +176,6 @@ fn run_loop_inner_iterations(
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &[ChatMessage],
-    trust_mode: TrustMode,
 ) -> Vec<String> {
     if loop_card.inner_cards.is_empty() || iterations == 0 {
         return Vec::new();
@@ -191,7 +199,6 @@ fn run_loop_inner_iterations(
             file_path,
             &iter_base,
             &mut inner_sessions,
-            trust_mode,
         );
         let preview = inner_last.lines().next().unwrap_or("Completed").trim();
         iter_logs.push(format!(
@@ -214,11 +221,9 @@ fn execute_loop_card(
     openai: &DummyOpenAiClient,
     file_path: Option<&Path>,
     session: &mut Vec<ChatMessage>,
-    trust_mode: TrustMode,
 ) -> (String, String) {
     if payload_kind == CardPayloadKind::Program {
-        let (cmd, result) =
-            run_program_command_with_mode(prompt, files, cwd, "echo Iteration 1", trust_mode);
+        let (cmd, result) = run_program_command(prompt, files, cwd, "echo Iteration 1");
         let (exec_ok, exec_res) = match result {
             Ok(out) => (true, out),
             Err(err) => (false, err),
@@ -231,15 +236,8 @@ fn execute_loop_card(
         } else {
             1
         };
-        let iter_logs = run_loop_inner_iterations(
-            loop_card,
-            iterations,
-            cwd,
-            openai,
-            file_path,
-            session,
-            trust_mode,
-        );
+        let iter_logs =
+            run_loop_inner_iterations(loop_card, iterations, cwd, openai, file_path, session);
         let inner_section = if iter_logs.is_empty() {
             String::new()
         } else {
@@ -271,15 +269,8 @@ fn execute_loop_card(
         )
     };
     let raw_res = run_prompt_in_session(openai, file_path, &loop_prompt, session);
-    let iter_logs = run_loop_inner_iterations(
-        loop_card,
-        iterations,
-        cwd,
-        openai,
-        file_path,
-        session,
-        trust_mode,
-    );
+    let iter_logs =
+        run_loop_inner_iterations(loop_card, iterations, cwd, openai, file_path, session);
     let inner_section = if iter_logs.is_empty() {
         String::new()
     } else {

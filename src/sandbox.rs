@@ -11,6 +11,11 @@ use std::time::{Duration, Instant};
 pub const DEFAULT_SANDBOX_IMAGE: &str = "vimai:prod";
 pub const DEFAULT_SANDBOX_NETWORK: &str = "none";
 
+/// Returns `true` when running inside the disposable VIMAI sandbox container (`VIMAI_SANDBOX=1`).
+pub fn is_in_sandbox() -> bool {
+    env::var("VIMAI_SANDBOX").is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+}
+
 pub fn detect_container_runtime() -> Option<(String, bool)> {
     for bin in ["podman", "docker"] {
         if Command::new(bin)

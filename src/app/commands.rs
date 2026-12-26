@@ -244,9 +244,6 @@ impl VimaiApp {
                 self.scroll_sidebar(delta, max_scroll);
             }
             SidebarCommand::RunInTerminal(command) => self.run_command_in_terminal(&command),
-            SidebarCommand::TrustWorkspace => self.accept_workspace_trust(),
-            SidebarCommand::SandboxWorkspace => self.enable_workspace_sandbox_mode(),
-            SidebarCommand::RevokeWorkspaceTrust => self.revoke_current_workspace_trust(),
         }
     }
 

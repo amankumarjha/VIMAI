@@ -182,11 +182,6 @@ impl SidebarPlugin for AiCoderPlugin {
         self.active_file = path.map(|p| p.to_path_buf());
     }
 
-    fn set_trust_mode(&mut self, mode: crate::trust::TrustMode, hooks_trusted: bool) {
-        self.trust_mode = mode;
-        self.hooks_trusted = hooks_trusted;
-    }
-
     fn enable_async_io(&mut self) {
         self.async_io = true;
     }

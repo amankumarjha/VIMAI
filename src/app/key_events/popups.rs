@@ -14,39 +14,6 @@ enum SuggestionKind {
 impl VimaiApp {
     /// Handles active modal overlays; returns `true` when a modal consumed the key event.
     pub(crate) fn handle_modal_key_event(&mut self, code: KeyCode, modifiers: KeyModifiers) -> bool {
-        if self.trust_popup.is_visible {
-            match code {
-                KeyCode::Up => {
-                    self.trust_popup.selected = self.trust_popup.selected.saturating_sub(1);
-                }
-                KeyCode::Down => {
-                    self.trust_popup.selected = (self.trust_popup.selected + 1).min(2);
-                }
-                KeyCode::Char('1') | KeyCode::Char('t') | KeyCode::Char('T')
-                    if modifiers.is_empty() || modifiers == KeyModifiers::SHIFT =>
-                {
-                    self.accept_workspace_trust();
-                }
-                KeyCode::Char('2') | KeyCode::Char('s') | KeyCode::Char('S')
-                    if modifiers.is_empty() || modifiers == KeyModifiers::SHIFT =>
-                {
-                    self.enable_workspace_sandbox_mode();
-                }
-                KeyCode::Char('3') | KeyCode::Char('d') | KeyCode::Char('D')
-                    if modifiers.is_empty() || modifiers == KeyModifiers::SHIFT =>
-                {
-                    self.enter_workspace_restricted_mode();
-                }
-                KeyCode::Enter => match self.trust_popup.selected {
-                    0 => self.accept_workspace_trust(),
-                    1 => self.enable_workspace_sandbox_mode(),
-                    _ => self.enter_workspace_restricted_mode(),
-                },
-                KeyCode::Esc => self.enter_workspace_restricted_mode(),
-                _ => {}
-            }
-            return true;
-        }
         if self.accessibility_help_popup.is_visible {
             self.handle_scrollable_help_key(code, modifiers, true);
             return true;

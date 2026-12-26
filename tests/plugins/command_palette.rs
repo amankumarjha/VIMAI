@@ -163,11 +163,11 @@ fn command_palette_render_lines_count() {
     let dir = tempdir().unwrap();
     let cfg = Config::default();
     let plugin = CommandPalettePlugin::new(dir.path(), &cfg);
-    // At width 80, all 32 items fit without wrapping
-    assert_eq!(plugin.render_lines(80).len(), 32);
+    // At width 80, all 29 items fit without wrapping
+    assert_eq!(plugin.render_lines(80).len(), 29);
     // At width 40, item 13 ("Accessibility Help & WCAG Guide (F1)") wraps to 2 lines
     let lines = plugin.render_lines(40);
-    assert_eq!(lines.len(), 33);
+    assert_eq!(lines.len(), 30);
     for line in &lines {
         assert!(line.chars().count() <= 40, "Line exceeds width 40: {:?}", line);
     }
@@ -199,7 +199,7 @@ fn command_palette_word_wraps_at_narrow_width() {
 
     // At width 40: items 0..12 do not wrap; item 13 wraps into rows 13 and 14; item 17 fits on row 18
     let lines40 = plugin.render_lines(40);
-    assert_eq!(lines40.len(), 33);
+    assert_eq!(lines40.len(), 30);
     assert_eq!(plugin.handle_click(13, &cfg), vec![SidebarCommand::ShowAccessibilityHelp]);
     assert_eq!(plugin.handle_click(14, &cfg), vec![SidebarCommand::ShowAccessibilityHelp]);
     assert_eq!(plugin.handle_click(15, &cfg), vec![SidebarCommand::ToggleAccessibility]);
@@ -273,9 +273,6 @@ fn command_palette_execute_accessibility_commands() {
     assert_eq!(plugin.execute_by_index(26, &cfg), vec![SidebarCommand::InspectExtensions("agents".to_string())]);
     assert_eq!(plugin.execute_by_index(27, &cfg), vec![SidebarCommand::InspectExtensions("skills".to_string())]);
     assert_eq!(plugin.execute_by_index(28, &cfg), vec![SidebarCommand::InspectExtensions("mcp".to_string())]);
-    assert_eq!(plugin.execute_by_index(29, &cfg), vec![SidebarCommand::TrustWorkspace]);
-    assert_eq!(plugin.execute_by_index(30, &cfg), vec![SidebarCommand::SandboxWorkspace]);
-    assert_eq!(plugin.execute_by_index(31, &cfg), vec![SidebarCommand::RevokeWorkspaceTrust]);
     assert_eq!(plugin.execute_by_index(23, &cfg), vec![SidebarCommand::OpenFlowGraph]);
     assert_eq!(plugin.execute_by_index(24, &cfg), vec![SidebarCommand::RefreshFlowGraph]);
     assert_eq!(

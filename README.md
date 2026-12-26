@@ -107,9 +107,6 @@ Defined in [src/main.rs](src/main.rs):
 | `--reduced-motion`, `--rm` | Pause animated Flow Canvas pulses |
 | `--flowgraph` | Generate `flowgraph/graph.json` and `flowgraph/index.html` and exit |
 | `--sandbox` | Run full VIMAI inside the isolated container (`workspace` only, no `$HOME`, `--network=none` by default) |
-| `--sandbox-exec` | Run native editor on host while executing repo-local hooks & `Program` cards in the container sandbox |
-| `--restricted` | Run native editor while blocking repo-local shell hooks, MCP tools, and `Program` cards |
-| `--trust` | Trust the current workspace for this session (without persisting to user config) |
 | `--help-accessibility`, `--a11y-help` | Print the full accessibility & WCAG guide and exit |
 | `-v`, `--version` | Print `VIMAI v1.0.0 (Rust)` and exit |
 | `-h`, `--help` | Print CLI help and exit |
@@ -141,14 +138,11 @@ The `Makefile` automatically detects **Podman** (preferred on Linux, adding `--u
 3. `builder`: Copies `src/`, `tests/`, and `prompt.md` and builds the release binary.
 4. `prod` (`debian:trixie-slim`): Installs runtime tools (including `bash`, `util-linux`, `nodejs`, `npm`, `@fission-ai/openspec`, `@playwright/mcp`, and Chromium when `INSTALL_PLAYWRIGHT_BROWSERS=1`), copies the release binary to `/usr/local/bin/vimai`, copies `vimai.toml` and `prompt.md` into `/usr/local/share/vimai/`, `/etc/vimai/`, and `/tmp/vimai-home/.vimai/`, and runs `vimai` as system user `vimai`.
 
-### Workspace Trust & Sandboxing (Normal vs Untrusted Mode)
+### Running Modes
 
-- **Day-to-day (Normal mode):** Run `vimai` natively on the host (`cargo run --release` or `cargo install --path . --locked`). When opening a workspace containing executable repo-local files (`.claude/settings*.json` shell hooks, `.mcp.json` servers, `flows/*.json` `Program` cards, or non-builtin `vimai.toml` `[hooks].post_prompt`), VIMAI starts in **Restricted** mode and displays a **Workspace Trust** dialog ([src/trust.rs](src/trust.rs), [src/app/popups/trust.rs](src/app/popups/trust.rs)):
-  1. **`1` / `t` (Trust):** Persists the canonical workspace path in `$XDG_CONFIG_HOME/vimai/trusted_workspaces.json` (outside the repository) and enables native execution.
-  2. **`2` / `s` (Sandbox):** Keeps the editor native while running repo-local shell hooks and `Program` cards inside `podman`/`docker` (`--network=none`, workspace-only bind mount, no `$HOME`, `--userns=keep-id`, `VIMAI_SANDBOX=1`).
-  3. **`3` / `d` / `Esc` (Restricted):** Blocks repo-local shell hooks, MCP tools, and `Program` cards for the session while keeping editing, Explorer, Search, Git, and `builtin:flowgraph` working.
-- **Full Sandbox mode:** Run `vimai --sandbox` to isolate the entire TUI inside the `vimai:prod` container (`VIMAI_SANDBOX_NETWORK` defaults to `none` and rejects `host`; override image with `VIMAI_SANDBOX_IMAGE`).
-- Trust can be updated anytime via the Command Palette (`Workspace: Trust`, `Workspace: Sandbox Exec`, `Workspace: Revoke Trust`).
+- **Day-to-day (Normal mode):** Run `vimai` natively on the host (`cargo run --release` or `cargo install --path . --locked`). All workspaces, hooks, MCP servers, and Flow Canvas `Program` cards are trusted by default with no restricted mode or trust popup.
+- **Containerized editor:** Run `make prod` to build and launch `vimai:prod`.
+- **Optional Sandbox mode:** Run `vimai --sandbox` to isolate the entire TUI inside the `vimai:prod` container (workspace-only mount, no `$HOME` mount, `VIMAI_SANDBOX_NETWORK` defaults to `none` and rejects `host`; override image with `VIMAI_SANDBOX_IMAGE`).
 
 ---
 
@@ -238,7 +232,7 @@ Press `1`–`9` (or click / `Enter`) to run layout actions:
 9. `Reset Layout` (`Alt+r`)
 
 ### 7. Command Palette (`command_palette`) — `Alt+P` / `Ctrl+Shift+P`
-Central launcher exposing 32 commands:
+Central launcher exposing 29 commands:
 - Open File, Open Dir, Add Folder to Workspace, Remove Folder from Workspace, Open Workspace, Open New Window
 - Rename File, Rename Folder, New File, New Folder, Delete, Restore Deleted
 - Save Workspace (prompts for workspace name)
@@ -247,7 +241,6 @@ Central launcher exposing 32 commands:
 - One-click terminal launchers: OpenSpec (`Init`, `List`, `Validate`), Playwright MCP (`Start`, also configured in `.mcp.json`), and Ponytail (`Install` skill via `npx`)
 - Flow Graph: `Open Canvas`, `Rebuild`, and `Serve HTML` (`127.0.0.1:8765`, serving `flowgraph/graph.json` + standalone `flowgraph/index.html`, auto-updated via `[hooks].post_prompt = ["builtin:flowgraph"]` after AI Coder prompts)
 - Claude-compatible extensions: `Agents: List` (built-in + `.claude/agents/*.md`), `Skills: List` (`.claude/skills/` & `.agents/skills/`), and `MCP: List Servers` (`.mcp.json`), displayed in the status bar
-- Workspace trust controls: `Workspace: Trust`, `Workspace: Sandbox Exec`, and `Workspace: Revoke Trust`
 
 ---
 
@@ -493,8 +486,7 @@ VIMAI/
 │   ├── mcp_config.rs           # .mcp.json stdio MCP client with Pre/PostToolUse hooks
 │   ├── input.rs                # Key combo/chord parser & PTY byte translation
 │   ├── pid.rs                  # Single-instance PID file management
-│   ├── sandbox.rs              # Isolated container runner (workspace-only, no $HOME, no host net)
-│   ├── trust.rs                # Per-user workspace trust store & repo exec scanner
+│   ├── sandbox.rs              # Optional isolated container runner (--sandbox)
 │   ├── session.rs              # PTY process wrapper and vt100 screen buffer
 │   ├── state.rs                # .vimai-state.json persistence
 │   ├── swap_file.rs            # Vim swap & temp file detection/cleanup
@@ -519,7 +511,7 @@ VIMAI/
 │   └── plugins/
 │       ├── mod.rs, host.rs, file_search.rs, layout.rs
 │       ├── aicoder/            # add_feature/, custom_flow/, openai/, prompts, render
-│       ├── command_palette/    # 32-item command runner
+│       ├── command_palette/    # 29-item command runner
 │       ├── explorer/           # Inotify tree, git status colors, multi-select, diff
 │       ├── git/                # Multi-repo git ops + optional curl AI commit
 │       └── search/             # Literal search & replace across roots

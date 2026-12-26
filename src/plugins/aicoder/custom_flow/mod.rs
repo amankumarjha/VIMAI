@@ -29,32 +29,11 @@ pub struct FlowExecutionOutcome {
 /// Runs a cloned custom-flow graph off the UI thread and returns the completed state snapshot.
 pub fn execute_graph_snapshot(
     flow_filename: Option<String>,
-    cards: Vec<crate::flow_canvas::card::FlowCard>,
-    edges: Vec<crate::flow_canvas::edge::FlowEdge>,
-    cwd: Option<PathBuf>,
-    openai: DummyOpenAiClient,
-    file_path: Option<PathBuf>,
-) -> FlowExecutionOutcome {
-    execute_graph_snapshot_with_mode(
-        flow_filename,
-        cards,
-        edges,
-        cwd,
-        openai,
-        file_path,
-        crate::trust::TrustMode::Trusted,
-    )
-}
-
-/// Runs a cloned custom-flow graph under the given workspace `TrustMode`.
-pub fn execute_graph_snapshot_with_mode(
-    flow_filename: Option<String>,
     mut cards: Vec<crate::flow_canvas::card::FlowCard>,
     mut edges: Vec<crate::flow_canvas::edge::FlowEdge>,
     cwd: Option<PathBuf>,
     openai: DummyOpenAiClient,
     file_path: Option<PathBuf>,
-    trust_mode: crate::trust::TrustMode,
 ) -> FlowExecutionOutcome {
     let mut card_sessions: HashMap<String, Vec<ChatMessage>> = HashMap::new();
     let last_result = execute_graph(
@@ -65,7 +44,6 @@ pub fn execute_graph_snapshot_with_mode(
         file_path.as_deref(),
         &[],
         &mut card_sessions,
-        trust_mode,
     );
     FlowExecutionOutcome {
         flow_filename,
@@ -133,7 +111,6 @@ impl AddFlowWorkflow {
             file_path,
             &[],
             &mut card_sessions,
-            crate::trust::TrustMode::Trusted,
         );
 
         self.canvas.is_running = false;

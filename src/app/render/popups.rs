@@ -143,10 +143,6 @@ impl VimaiApp {
             self.render_accessibility_help_modal(f, size, theme);
         }
 
-        if self.trust_popup.is_visible {
-            self.render_trust_popup(f, size, theme);
-        }
-
         cursor
     }
 

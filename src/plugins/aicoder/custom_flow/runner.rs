@@ -142,66 +142,6 @@ pub(super) fn execute_file_or_command_in(
     Ok(outputs.join("\n\n"))
 }
 
-pub(super) fn run_program_command_with_mode(
-    prompt: &str,
-    files: &[String],
-    cwd: Option<&Path>,
-    empty_fallback: &str,
-    mode: crate::trust::TrustMode,
-) -> (String, Result<String, String>) {
-    let cmd = if prompt.trim().is_empty() && files.is_empty() {
-        empty_fallback
-    } else {
-        prompt
-    };
-    let res = match mode {
-        crate::trust::TrustMode::Restricted => Err(
-            "Blocked: workspace is in Restricted mode (trust workspace or choose Sandbox to run Program cards)".to_string(),
-        ),
-        crate::trust::TrustMode::Sandbox => {
-            let dir = cwd.unwrap_or_else(|| Path::new("."));
-            let shell_cmd = if !files.is_empty()
-                && (cmd.trim().is_empty()
-                    || cmd.trim().eq_ignore_ascii_case("run")
-                    || crate::flow_canvas::engine::is_only_files(cmd.trim()))
-            {
-                format!("sh {}", files.join(" "))
-            } else {
-                cmd.to_string()
-            };
-            match crate::sandbox::run_sandboxed_shell(
-                dir,
-                &shell_cmd,
-                &std::collections::HashMap::new(),
-                None,
-                120,
-            ) {
-                Ok((0, stdout, stderr)) => {
-                    let combined = match (stdout.is_empty(), stderr.is_empty()) {
-                        (false, false) => format!("{}\n{}", stdout, stderr),
-                        (false, true) => stdout,
-                        (true, false) => stderr,
-                        (true, true) => "Execution finished successfully (exit 0)".to_string(),
-                    };
-                    Ok(combined)
-                }
-                Ok((code, stdout, stderr)) => {
-                    let combined = match (stdout.is_empty(), stderr.is_empty()) {
-                        (false, false) => format!("{}\n{}", stdout, stderr),
-                        (false, true) => stdout,
-                        (true, false) => stderr,
-                        (true, true) => format!("Sandboxed command exited with code {}", code),
-                    };
-                    Err(combined)
-                }
-                Err(err) => Err(err),
-            }
-        }
-        crate::trust::TrustMode::Trusted => execute_file_or_command_in(cmd, files, cwd),
-    };
-    (cmd.to_string(), res)
-}
-
 /// Determines truthiness of condition outputs.
 pub fn evaluate_condition_truthiness(output: &str) -> bool {
     let lower = output.trim().to_lowercase();

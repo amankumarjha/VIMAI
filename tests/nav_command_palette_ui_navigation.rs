@@ -79,19 +79,12 @@ fn test_nav_command_palette_ui_enter_executes_selected_commands_and_visual_marke
     plugin.selected = 17;
     assert_eq!(plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg), vec![SidebarCommand::OpenFlowCanvas]);
 
-    // Item 28: MCP: List Servers
-    plugin.selected = 28;
-    assert_eq!(
-        plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg),
-        vec![SidebarCommand::InspectExtensions("mcp".to_string())]
-    );
-
-    // Last Item: Workspace: Revoke Trust
+    // Last Item: MCP: List Servers
     let last_idx = plugin.items.len() - 1;
     plugin.selected = last_idx;
     assert_eq!(
         plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg),
-        vec![SidebarCommand::RevokeWorkspaceTrust]
+        vec![SidebarCommand::InspectExtensions("mcp".to_string())]
     );
 
     // ── 2. Verify visual indicator > on selected row ──────────────────────────

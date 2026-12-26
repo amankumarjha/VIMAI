@@ -14,7 +14,6 @@ pub mod session;
 pub mod shared;
 pub mod state;
 pub mod swap_file;
-pub mod trust;
 pub mod ui;
 pub mod watcher;
 
