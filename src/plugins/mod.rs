@@ -66,6 +66,7 @@ pub enum SidebarCommand {
     OpenFlowGraph,
     RefreshFlowGraph,
     ReloadFlowGraph,
+    InspectExtensions(String),
     CloseFlowCanvas,
     RunFlowPipeline,
     RunInTerminal(String),

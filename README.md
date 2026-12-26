@@ -234,7 +234,7 @@ Press `1`–`9` (or click / `Enter`) to run layout actions:
 9. `Reset Layout` (`Alt+r`)
 
 ### 7. Command Palette (`command_palette`) — `Alt+P` / `Ctrl+Shift+P`
-Central launcher exposing 26 commands:
+Central launcher exposing 29 commands:
 - Open File, Open Dir, Add Folder to Workspace, Remove Folder from Workspace, Open Workspace, Open New Window
 - Rename File, Rename Folder, New File, New Folder, Delete, Restore Deleted
 - Save Workspace (prompts for workspace name)
@@ -242,6 +242,7 @@ Central launcher exposing 26 commands:
 - Open Flow (Parallel & Sequential DAG)
 - One-click terminal launchers: OpenSpec (`Init`, `List`, `Validate`), Playwright MCP (`Start`, also configured in `.mcp.json`), and Ponytail (`Install` skill via `npx`)
 - Flow Graph: `Open Canvas`, `Rebuild`, and `Serve HTML` (`flowgraph/graph.json` + standalone `flowgraph/index.html`, auto-updated via `[hooks].post_prompt = ["builtin:flowgraph"]` after every AI Coder prompt)
+- Claude-compatible extensions: `Agents: List` (built-in + `.claude/agents/*.md`), `Skills: List` (`.claude/skills/` & `.agents/skills/`), `MCP: List Servers` (`.mcp.json`), and `.claude/settings.json` hooks (`UserPromptSubmit`, `PreToolUse` block/rewrite, `PostToolUse`, `Stop`, `SubagentStart`, `SubagentStop`)
 
 ---
 

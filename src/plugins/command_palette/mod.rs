@@ -52,6 +52,9 @@ impl CommandPalettePlugin {
             CommandPaletteItem { id: "flowgraph_open", label: "Flow Graph: Open Canvas", command: SidebarCommand::OpenFlowGraph },
             CommandPaletteItem { id: "flowgraph_rebuild", label: "Flow Graph: Rebuild", command: SidebarCommand::RefreshFlowGraph },
             CommandPaletteItem { id: "flowgraph_serve", label: "Flow Graph: Serve HTML", command: SidebarCommand::RunInTerminal("python3 -m http.server 8765 --directory flowgraph".to_string()) },
+            CommandPaletteItem { id: "agents_list", label: "Agents: List", command: SidebarCommand::InspectExtensions("agents".to_string()) },
+            CommandPaletteItem { id: "skills_list", label: "Skills: List", command: SidebarCommand::InspectExtensions("skills".to_string()) },
+            CommandPaletteItem { id: "mcp_list", label: "MCP: List Servers", command: SidebarCommand::InspectExtensions("mcp".to_string()) },
         ];
 
         Self {

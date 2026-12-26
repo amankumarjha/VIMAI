@@ -257,6 +257,7 @@ impl VimaiApp {
             SidebarCommand::OpenFlowGraph => self.open_flow_graph_canvas(),
             SidebarCommand::RefreshFlowGraph => self.refresh_flow_graph_canvas(false),
             SidebarCommand::ReloadFlowGraph => self.reload_flow_graph_canvas(),
+            SidebarCommand::InspectExtensions(kind) => self.inspect_extensions(&kind),
             SidebarCommand::CloseFlowCanvas => self.close_flow_canvas(),
             SidebarCommand::RunFlowPipeline => {
                 let prev = self.focused.clone();
@@ -334,5 +335,41 @@ impl VimaiApp {
             Some(err) => format!("Failed to run '{}': {}", command, err),
             None => format!("Running: {}", command),
         });
+    }
+
+    /// Displays discovered subagents, skills, or `.mcp.json` servers in the status bar.
+    pub fn inspect_extensions(&mut self, kind: &str) {
+        let msg = match kind {
+            "agents" => {
+                let names: Vec<String> = crate::agents::list_agents(&self.cwd)
+                    .into_iter()
+                    .map(|a| format!("{} ({})", a.name, a.source))
+                    .collect();
+                format!("Subagents ({}): {}", names.len(), names.join(", "))
+            }
+            "skills" => {
+                let skills = crate::agents::list_skills(&self.cwd);
+                if skills.is_empty() {
+                    "Skills (0): none found in .claude/skills/ or .agents/skills/".to_string()
+                } else {
+                    let names: Vec<&str> = skills.iter().map(|s| s.name.as_str()).collect();
+                    format!("Skills ({}): {}", names.len(), names.join(", "))
+                }
+            }
+            "mcp" => {
+                let mut names: Vec<String> = crate::mcp_config::load_mcp_servers(&self.cwd)
+                    .into_keys()
+                    .collect();
+                names.sort();
+                if names.is_empty() {
+                    "MCP (0): no servers in .mcp.json".to_string()
+                } else {
+                    format!("MCP (.mcp.json, {}): {}", names.len(), names.join(", "))
+                }
+            }
+            _ => return,
+        };
+        self.announce_polite(&msg);
+        self.status_message = Some(msg);
     }
 }

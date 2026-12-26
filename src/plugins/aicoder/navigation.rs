@@ -43,6 +43,34 @@ impl AiCoderPlugin {
         let target_file = self.active_file.clone();
         let history = self.get_session_history();
 
+        let pre_prompt_ctx = if self.async_io {
+            let prompt_text = match self.active_section {
+                AiCoderSection::Ask => Some(self.ask_input.trim_end().to_string()),
+                _ => Some(self.active_section.title().to_string()),
+            };
+            let pre = crate::hooks::run_hook_event(
+                &self.cwd,
+                crate::hooks::HookEvent::UserPromptSubmit,
+                &crate::hooks::HookContext {
+                    prompt: prompt_text,
+                    ..Default::default()
+                },
+            );
+            if pre.blocked {
+                let reason = pre
+                    .reason
+                    .unwrap_or_else(|| "blocked by UserPromptSubmit hook".to_string());
+                self.status = format!("Blocked: {}", reason);
+                return vec![SidebarCommand::SetStatus(format!(
+                    "Prompt blocked by hook: {}",
+                    reason
+                ))];
+            }
+            pre.additional_context
+        } else {
+            None
+        };
+
         let cmds = match self.active_section {
             AiCoderSection::Summarize => self.run_standard_section(
                 AiCoderSection::Summarize,
@@ -75,7 +103,10 @@ impl AiCoderPlugin {
                         "AI Coder: Question cannot be empty. Please enter a question.".to_string(),
                     )];
                 }
-                let question = trimmed.to_string();
+                let question = match pre_prompt_ctx {
+                    Some(ref ctx) => format!("{}\n\n[Hook context]\n{}", trimmed, ctx),
+                    None => trimmed.to_string(),
+                };
                 self.ask_input.clear();
                 self.ask_cursor = 0;
                 let resp = self.client.complete_with_history(
