@@ -1,6 +1,6 @@
 {
   "root": "VIMAI",
-  "generated_at_utc": "2026-12-26T16:46:15.543970750+00:00",
+  "generated_at_utc": "2026-12-26T18:41:23.976823831+00:00",
   "entrypoints": [
     "src/lib.rs",
     "src/main.rs"
@@ -497,6 +497,7 @@
         "src/flow_canvas/mod.rs",
         "src/flowgraph/mod.rs",
         "src/hooks.rs",
+        "src/plugins/aicoder/add_feature/mod.rs",
         "src/plugins/aicoder/custom_flow/persistence.rs",
         "src/plugins/aicoder/openai/mod.rs",
         "src/plugins/git/mod.rs",
@@ -506,7 +507,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 358
+      "lines": 373
     },
     {
       "id": "src/app/key_events/focus.rs",
@@ -1060,6 +1061,7 @@
         "src/app/popups/accessibility.rs",
         "src/app/types.rs",
         "src/flow_canvas/card/kinds.rs",
+        "src/flow_canvas/engine/cards.rs",
         "src/flow_canvas/engine/mouse.rs",
         "src/flow_canvas/engine/types.rs",
         "src/flow_canvas/mod.rs",
@@ -1072,7 +1074,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 240
+      "lines": 241
     },
     {
       "id": "src/app/panes/clicks.rs",
@@ -2312,6 +2314,7 @@
         "src/app/accessibility.rs",
         "src/app/flow_mode.rs",
         "src/app/key_events/navigation.rs",
+        "src/app/mouse.rs",
         "src/app/panes/mod.rs",
         "src/flow_canvas/engine/editing.rs",
         "src/flow_canvas/engine/hit_test.rs",
@@ -4420,6 +4423,7 @@
         "src/app/editor/mod.rs",
         "src/app/editor/probe.rs",
         "src/app/editor/state.rs",
+        "src/app/flow_mode.rs",
         "src/app/key_events/navigation.rs",
         "src/app/key_events/popups.rs",
         "src/app/key_events/shortcuts.rs",
@@ -7914,8 +7918,8 @@
         "active_flow_canvas",
         "active_flow_canvas_mut",
         "close_flow_canvas",
-        "open_custom_flow_canvas",
         "open_flow_canvas",
+        "open_flow_graph_canvas",
         "refresh_flow_graph_canvas",
         "reload_flow_graph_canvas",
         "toggle_pane_expand"
@@ -8688,6 +8692,14 @@
       "kind": "call",
       "symbols": [
         "as_str"
+      ]
+    },
+    {
+      "from": "src/app/flow_mode.rs",
+      "to": "src/plugins/aicoder/add_feature/mod.rs",
+      "kind": "call",
+      "symbols": [
+        "is_empty"
       ]
     },
     {
@@ -9935,6 +9947,14 @@
       "kind": "call",
       "symbols": [
         "toggle"
+      ]
+    },
+    {
+      "from": "src/app/mouse.rs",
+      "to": "src/flow_canvas/engine/cards.rs",
+      "kind": "call",
+      "symbols": [
+        "selected_card"
       ]
     },
     {
@@ -11318,12 +11338,12 @@
       "kind": "import",
       "symbols": [
         "AccessibilityConfig",
-        "AiCommitConfig",
+        "CommandsConfig",
         "Config",
         "ExplorerConfig",
         "GitConfig",
         "HooksConfig",
-        "StateConfig",
+        "SearchConfig",
         "mod::types"
       ]
     },
@@ -12953,14 +12973,14 @@
       "to": "src/flow_canvas/loop_container/graph.rs",
       "kind": "import",
       "symbols": [
+        "auto_update_execution_kinds_in",
         "card_exists_recursive",
-        "collect_all_cards_flat",
-        "find_card",
-        "find_card_mut",
-        "find_parent_loop_id",
+        "collect_visible_cards_flat",
+        "has_directed_path_in",
         "mod::graph",
         "normalize_legacy_default_titles",
-        "sanitize_edges_recursive"
+        "sanitize_edges_recursive",
+        "topological_order_for"
       ]
     },
     {
@@ -14128,7 +14148,7 @@
       "to": "src/layout/tree.rs",
       "kind": "import",
       "symbols": [
-        "add_tab",
+        "activate_tab",
         "collect_leaf_ids",
         "cycle_tab",
         "find_tab_group",
@@ -16035,12 +16055,12 @@
       "to": "src/plugins/aicoder/text_edit.rs",
       "kind": "call",
       "symbols": [
+        "ask_insert_char",
         "ask_move_down",
         "ask_move_end",
         "ask_move_home",
         "ask_move_up",
         "cancel_renaming_flow",
-        "clear_session",
         "confirm_renaming_flow",
         "custom_flow_insert_char"
       ]
@@ -16074,7 +16094,7 @@
         "insert_char",
         "move_down",
         "move_end",
-        "move_up"
+        "move_home"
       ]
     },
     {
@@ -16345,14 +16365,14 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
+        "backspace",
         "crate::shared::text_input::",
         "delete",
         "insert_char",
-        "move_down",
         "move_end",
-        "move_up",
         "prompt_backspace",
-        "prompt_delete"
+        "prompt_delete",
+        "prompt_insert_char"
       ]
     },
     {
@@ -16946,14 +16966,14 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
+        "backspace",
         "crate::shared::text_input::",
         "delete",
         "insert_char",
-        "move_down",
         "move_end",
-        "move_left",
-        "move_up",
-        "prompt_delete"
+        "move_right",
+        "prompt_delete",
+        "prompt_insert_char"
       ]
     },
     {
@@ -17930,10 +17950,10 @@
       "symbols": [
         "GitPlugin",
         "action_offset",
-        "checkout_branch",
+        "checkout_new_branch",
         "commit",
         "commit_action",
-        "filtered_existing_branches",
+        "has_multiple_repos",
         "refresh",
         "repo_row_offset"
       ]
@@ -18045,14 +18065,14 @@
       "to": "src/plugins/git/operations.rs",
       "kind": "import",
       "symbols": [
-        "AiCommitEndpoint",
-        "GitFileEntry",
+        "generate_ai_commit_message",
         "mod::operations",
+        "query_current_branch",
         "query_git_status",
-        "resolve_ai_commit_endpoint",
+        "query_staged_diff",
         "run_git_commit",
         "run_git_commit_with_result",
-        "run_git_stage_all_checked"
+        "run_git_unstage_all_checked"
       ]
     },
     {
@@ -18907,14 +18927,14 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
+        "PromptKeyAction",
+        "TextInputAction",
+        "backspace",
         "delete",
-        "handle_multiline_prompt_key",
         "insert_char",
         "mod::text_input",
-        "move_down",
         "move_end",
-        "move_up",
-        "truncate_utf8"
+        "prompt_insert_char"
       ]
     },
     {
@@ -19089,14 +19109,14 @@
       "to": "src/ui/layout_helpers.rs",
       "kind": "import",
       "symbols": [
-        "GridCell",
+        "ListNavMode",
         "apply_scroll_delta",
         "centered_rect",
         "compute_scroll_window",
-        "grid_to_lines",
         "layout_toolbar_buttons",
         "mod::layout_helpers",
-        "navigate_list_index"
+        "navigate_list_index",
+        "stamp_grid"
       ]
     },
     {

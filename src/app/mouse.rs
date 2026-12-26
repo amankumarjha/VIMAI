@@ -228,10 +228,11 @@ impl VimaiApp {
             if mouse.row != p1_rect.y && contains_point(*p1_rect, mouse.column, mouse.row) {
                 self.focused = PRIMARY_PANE_ID.to_string();
                 let inner = theme.inner_rect(*p1_rect);
+                let prev_selected = self.active_flow_canvas().selected_card_id.clone();
                 let action = self
                     .active_flow_canvas_mut()
                     .handle_mouse_down(mouse.column, mouse.row, inner);
-                self.apply_flow_canvas_action(action, None, false);
+                self.apply_flow_canvas_action(action, prev_selected, true);
                 return;
             }
         }

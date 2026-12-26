@@ -148,3 +148,45 @@ fn open_flow_command_and_flow_tab_show_flow_graph_instead_of_default_dag() {
     assert_eq!(reopened.flow_canvas_mode, FlowCanvasMode::FlowGraph);
     assert_eq!(reopened.active_flow_canvas().cards[0].id, "src/main.rs");
 }
+
+#[test]
+fn flow_graph_click_updates_status_and_preserves_selection_on_reopen_or_reload() {
+    use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use ratatui::layout::Rect;
+
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/main.rs"), "mod helper;\nfn main() { helper::work(); }\n").unwrap();
+    fs::write(root.join("src/helper.rs"), "pub fn work() {}\n").unwrap();
+
+    let mut app = VimaiApp::new(root).unwrap();
+    app.open_flow_graph_canvas();
+    let term = Rect::new(0, 0, 120, 35);
+    let body = Rect::new(0, 0, 120, app.effective_body_height(term.height));
+    let (_, _, panes_area) = app.compute_current_body_layout(body);
+    let inner = Rect::new(panes_area.x + 1, panes_area.y + 1, panes_area.width - 2, panes_area.height - 2);
+
+    // Click the second card (src/helper.rs) directly via handle_mouse_event.
+    let helper_card = app.flow_graph_canvas.cards.iter().find(|c| c.id == "src/helper.rs").unwrap();
+    let click_x = inner.x + helper_card.x + 2 - app.flow_graph_canvas.scroll_x;
+    let click_y = inner.y + helper_card.y + 2 - app.flow_graph_canvas.scroll_y;
+    app.flow_graph_canvas.selected_card_id = Some("src/main.rs".to_string());
+    app.handle_mouse_event(
+        MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: click_x,
+            row: click_y,
+            modifiers: KeyModifiers::empty(),
+        },
+        term,
+    );
+    assert_eq!(app.flow_graph_canvas.selected_card_id.as_deref(), Some("src/helper.rs"));
+    assert!(app.status_message.as_deref().unwrap_or("").contains("src/helper.rs"));
+
+    // Reopening or reloading after a hook keeps the selected card intact.
+    app.open_flow_graph_canvas();
+    assert_eq!(app.flow_graph_canvas.selected_card_id.as_deref(), Some("src/helper.rs"));
+    app.reload_flow_graph_canvas();
+    assert_eq!(app.flow_graph_canvas.selected_card_id.as_deref(), Some("src/helper.rs"));
+}

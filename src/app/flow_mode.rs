@@ -140,6 +140,10 @@ impl VimaiApp {
     }
 
     pub fn open_flow_graph_canvas(&mut self) {
+        if !self.flow_graph_canvas.cards.is_empty() {
+            self.activate_flow_canvas(Some(FlowCanvasMode::FlowGraph), true);
+            return;
+        }
         let graph = crate::flowgraph::load_flow_graph(&self.cwd)
             .or_else(|_| crate::flowgraph::generate_flow_graph(&self.cwd));
         match graph {
@@ -165,7 +169,18 @@ impl VimaiApp {
 
     pub fn reload_flow_graph_canvas(&mut self) {
         if let Ok(g) = crate::flowgraph::load_flow_graph(&self.cwd) {
-            self.flow_graph_canvas = g.to_flow_canvas();
+            let prev_sel = self.flow_graph_canvas.selected_card_id.clone();
+            let prev_sx = self.flow_graph_canvas.scroll_x;
+            let prev_sy = self.flow_graph_canvas.scroll_y;
+            let mut next_canvas = g.to_flow_canvas();
+            if let Some(ref sel) = prev_sel {
+                if next_canvas.cards.iter().any(|c| &c.id == sel) {
+                    next_canvas.selected_card_id = Some(sel.clone());
+                }
+            }
+            next_canvas.scroll_x = prev_sx;
+            next_canvas.scroll_y = prev_sy;
+            self.flow_graph_canvas = next_canvas;
             self.status_message = Some(format!(
                 "Flow Graph updated: {} files, {} links ({}/{})",
                 g.nodes.len(),
