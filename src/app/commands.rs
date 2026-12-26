@@ -241,7 +241,7 @@ impl VimaiApp {
             SidebarCommand::OpenFlowCanvas => {
                 let prev = self.focused.clone();
                 let was_sidebar = self.is_sidebar_focused(true);
-                self.open_default_flow_canvas();
+                self.open_flow_graph_canvas();
                 if was_sidebar {
                     self.focused = prev;
                 }

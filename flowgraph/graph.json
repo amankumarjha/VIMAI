@@ -1,6 +1,6 @@
 {
   "root": "VIMAI",
-  "generated_at_utc": "2026-12-26T16:13:59.405949024+00:00",
+  "generated_at_utc": "2026-12-26T16:46:15.543970750+00:00",
   "entrypoints": [
     "src/lib.rs",
     "src/main.rs"
@@ -1010,6 +1010,7 @@
         "src/config/mod.rs",
         "src/config/types.rs",
         "src/flow_canvas/engine/mod.rs",
+        "src/flowgraph/mod.rs",
         "src/layout/mod.rs",
         "src/layout/types.rs",
         "src/plugins/aicoder/add_feature/mod.rs",
@@ -1024,7 +1025,7 @@
       "is_exitpoint": false,
       "entry_reason": null,
       "exit_reason": null,
-      "lines": 217
+      "lines": 227
     },
     {
       "id": "src/app/mouse.rs",
@@ -3841,6 +3842,7 @@
       "incoming": [
         "src/app/commands.rs",
         "src/app/flow_mode.rs",
+        "src/app/mod.rs",
         "src/app/types.rs",
         "src/flowgraph/html.rs",
         "src/hooks.rs",
@@ -7913,10 +7915,10 @@
         "active_flow_canvas_mut",
         "close_flow_canvas",
         "open_custom_flow_canvas",
-        "open_default_flow_canvas",
-        "open_flow_graph_canvas",
+        "open_flow_canvas",
         "refresh_flow_graph_canvas",
-        "reload_flow_graph_canvas"
+        "reload_flow_graph_canvas",
+        "toggle_pane_expand"
       ]
     },
     {
@@ -9714,7 +9716,7 @@
         "OpenFilePopup",
         "OpenFolderPopup",
         "OpenFolderPopupMode",
-        "RenamePopup",
+        "VimaiApp",
         "mod::types"
       ]
     },
@@ -9750,6 +9752,16 @@
       "symbols": [
         "AgentFlowCanvas",
         "new_empty"
+      ]
+    },
+    {
+      "from": "src/app/mod.rs",
+      "to": "src/flowgraph/mod.rs",
+      "kind": "call",
+      "symbols": [
+        "FlowGraph",
+        "load_flow_graph",
+        "to_flow_canvas"
       ]
     },
     {
@@ -10010,7 +10022,7 @@
       "kind": "call",
       "symbols": [
         "close_flow_canvas",
-        "open_flow_canvas"
+        "open_flow_graph_canvas"
       ]
     },
     {
@@ -11306,11 +11318,11 @@
       "kind": "import",
       "symbols": [
         "AccessibilityConfig",
-        "CommandsConfig",
+        "AiCommitConfig",
         "Config",
+        "ExplorerConfig",
         "GitConfig",
         "HooksConfig",
-        "SearchConfig",
         "StateConfig",
         "mod::types"
       ]
@@ -12941,14 +12953,14 @@
       "to": "src/flow_canvas/loop_container/graph.rs",
       "kind": "import",
       "symbols": [
-        "auto_update_execution_kinds_in",
         "card_exists_recursive",
-        "collect_visible_cards_flat",
+        "collect_all_cards_flat",
         "find_card",
         "find_card_mut",
         "find_parent_loop_id",
         "mod::graph",
-        "topological_order_for"
+        "normalize_legacy_default_titles",
+        "sanitize_edges_recursive"
       ]
     },
     {
@@ -14116,13 +14128,13 @@
       "to": "src/layout/tree.rs",
       "kind": "import",
       "symbols": [
-        "activate_tab",
         "add_tab",
         "collect_leaf_ids",
         "cycle_tab",
         "find_tab_group",
         "mod::tree",
         "remove_leaf",
+        "resize_focused",
         "split_leaf"
       ]
     },
@@ -16023,11 +16035,11 @@
       "to": "src/plugins/aicoder/text_edit.rs",
       "kind": "call",
       "symbols": [
-        "ask_insert_char",
         "ask_move_down",
         "ask_move_end",
         "ask_move_home",
         "ask_move_up",
+        "cancel_renaming_flow",
         "clear_session",
         "confirm_renaming_flow",
         "custom_flow_insert_char"
@@ -16055,14 +16067,14 @@
       "to": "src/shared/text_input.rs",
       "kind": "call",
       "symbols": [
-        "PromptBufferMut",
         "PromptKeyAction",
         "TextInputAction",
         "handle_multiline_prompt_key",
         "handle_simple_text_input_key",
+        "insert_char",
         "move_down",
         "move_end",
-        "move_home"
+        "move_up"
       ]
     },
     {
@@ -16338,9 +16350,9 @@
         "insert_char",
         "move_down",
         "move_end",
-        "move_home",
-        "prompt_delete",
-        "prompt_insert_char"
+        "move_up",
+        "prompt_backspace",
+        "prompt_delete"
       ]
     },
     {
@@ -16936,12 +16948,12 @@
       "symbols": [
         "crate::shared::text_input::",
         "delete",
+        "insert_char",
         "move_down",
-        "move_home",
+        "move_end",
         "move_left",
-        "move_right",
-        "prompt_delete",
-        "prompt_insert_char"
+        "move_up",
+        "prompt_delete"
       ]
     },
     {
@@ -17918,10 +17930,10 @@
       "symbols": [
         "GitPlugin",
         "action_offset",
-        "checkout_new_branch",
+        "checkout_branch",
         "commit",
+        "commit_action",
         "filtered_existing_branches",
-        "has_multiple_repos",
         "refresh",
         "repo_row_offset"
       ]
@@ -18033,12 +18045,12 @@
       "to": "src/plugins/git/operations.rs",
       "kind": "import",
       "symbols": [
+        "AiCommitEndpoint",
         "GitFileEntry",
         "mod::operations",
-        "query_current_branch",
+        "query_git_status",
         "resolve_ai_commit_endpoint",
-        "run_git_checkout",
-        "run_git_checkout_new_branch",
+        "run_git_commit",
         "run_git_commit_with_result",
         "run_git_stage_all_checked"
       ]
@@ -18895,13 +18907,13 @@
       "to": "src/shared/text_input.rs",
       "kind": "import",
       "symbols": [
-        "PromptBufferMut",
-        "PromptKeyAction",
-        "TextInputAction",
         "delete",
         "handle_multiline_prompt_key",
+        "insert_char",
         "mod::text_input",
-        "prompt_insert_char",
+        "move_down",
+        "move_end",
+        "move_up",
         "truncate_utf8"
       ]
     },
@@ -19079,12 +19091,12 @@
       "symbols": [
         "GridCell",
         "apply_scroll_delta",
+        "centered_rect",
         "compute_scroll_window",
         "grid_to_lines",
         "layout_toolbar_buttons",
         "mod::layout_helpers",
-        "navigate_list_index",
-        "stamp_grid"
+        "navigate_list_index"
       ]
     },
     {

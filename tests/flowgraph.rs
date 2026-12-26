@@ -117,3 +117,34 @@ fn app_opens_flow_graph_on_canvas_and_shows_selected_node_details() {
     assert_eq!(app.flow_graph_canvas.cards.len(), 1);
     assert!(app.status_message.as_deref().unwrap_or("").contains("Flow Graph:"));
 }
+
+#[test]
+fn open_flow_command_and_flow_tab_show_flow_graph_instead_of_default_dag() {
+    use ratatui::layout::Rect;
+    use vimai::plugins::SidebarCommand;
+
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
+
+    // Command Palette "Open Flow" generates/loads FlowGraph rather than dummy DefaultDag.
+    let mut app = VimaiApp::new(root).unwrap();
+    app.apply_sidebar_command(SidebarCommand::OpenFlowCanvas);
+    assert!(app.flow_canvas_active);
+    assert_eq!(app.flow_canvas_mode, FlowCanvasMode::FlowGraph);
+    assert_eq!(app.active_flow_canvas().cards[0].id, "src/main.rs");
+
+    // Reopening app with flowgraph/graph.json present initializes directly in FlowGraph mode.
+    let mut reopened = VimaiApp::new(root).unwrap();
+    assert_eq!(reopened.flow_canvas_mode, FlowCanvasMode::FlowGraph);
+    assert_eq!(reopened.flow_graph_canvas.cards[0].id, "src/main.rs");
+
+    // Clicking the [2: FLOW] tab opens FlowGraph instead of dummy DefaultDag.
+    let panes_area = Rect::new(20, 0, 80, 20);
+    let flow_tab_col = 20 + " [* 1: EDITOR] [2: FLOW".len() as u16 - 2;
+    reopened.handle_panes_click(panes_area, flow_tab_col, 0);
+    assert!(reopened.flow_canvas_active);
+    assert_eq!(reopened.flow_canvas_mode, FlowCanvasMode::FlowGraph);
+    assert_eq!(reopened.active_flow_canvas().cards[0].id, "src/main.rs");
+}

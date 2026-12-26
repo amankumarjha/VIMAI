@@ -84,6 +84,16 @@ impl VimaiApp {
             vec![cwd.to_path_buf()]
         };
 
+        let initial_flow_graph = crate::flowgraph::load_flow_graph(cwd).ok();
+        let initial_flow_mode = if initial_flow_graph.is_some() {
+            FlowCanvasMode::FlowGraph
+        } else {
+            FlowCanvasMode::DefaultDag
+        };
+        let initial_flow_graph_canvas = initial_flow_graph
+            .map(|g| g.to_flow_canvas())
+            .unwrap_or_else(crate::flow_canvas::AgentFlowCanvas::new_empty);
+
         let mut app = Self {
             cwd: cwd.to_path_buf(),
             config,
@@ -119,11 +129,11 @@ impl VimaiApp {
             maximized_pane: None,
             sidebar_collapsed: false,
             flow_canvas_active: false,
-            flow_canvas_mode: FlowCanvasMode::DefaultDag,
+            flow_canvas_mode: initial_flow_mode,
             flow_terminal_collapsed: false,
             flow_canvas: crate::flow_canvas::AgentFlowCanvas::default(),
             custom_flow_canvas: crate::flow_canvas::AgentFlowCanvas::new_empty(),
-            flow_graph_canvas: crate::flow_canvas::AgentFlowCanvas::new_empty(),
+            flow_graph_canvas: initial_flow_graph_canvas,
             announcement_log: std::cell::RefCell::new(Vec::new()),
             pending_terminal_alerts: std::cell::RefCell::new(Vec::new()),
         };

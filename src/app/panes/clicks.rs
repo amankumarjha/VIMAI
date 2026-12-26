@@ -106,7 +106,7 @@ impl VimaiApp {
             if row == rect.y {
                 if let Some(action) = self.find_tab_click_action(id, rect, col) {
                     match action {
-                        TabClickAction::SelectFlowCanvas => self.open_flow_canvas(),
+                        TabClickAction::SelectFlowCanvas => self.open_flow_graph_canvas(),
                         TabClickAction::SelectTab(target_id) => {
                             if target_id == PRIMARY_PANE_ID {
                                 self.close_flow_canvas();
