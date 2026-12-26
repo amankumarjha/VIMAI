@@ -1,0 +1,28 @@
+# Isolated sandbox profile: mounts ONLY the active workspace folder (no $HOME),
+# drops --network=host (defaults to network_mode: none), and matches host UID/GID.
+services:
+  vimai-sandbox:
+    container_name: vimai-sandbox
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: prod
+    image: vimai:sandbox
+    network_mode: "${VIMAI_SANDBOX_NETWORK:-none}"
+    pids_limit: 512
+    userns_mode: keep-id
+    user: "${VIMAI_UID:-1000}:${VIMAI_GID:-1000}"
+    security_opt:
+      - label=disable
+    stdin_open: true
+    tty: true
+    working_dir: ${PWD:-/workspace}
+    environment:
+      - HOME=/tmp/vimai-home
+      - VIMAI_SANDBOX=1
+      - VIMAI_WORKSPACE_NAME=${VIMAI_WORKSPACE_NAME:-VIMAI}
+      - TERM=xterm-256color
+      - COLORTERM=truecolor
+    volumes:
+      - .:${PWD:-/workspace}:z
+    command: ["vimai"]

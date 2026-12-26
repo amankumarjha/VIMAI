@@ -36,6 +36,10 @@ fn main() -> Result<()> {
              --screen-reader, --sr          Enable screen-reader plain headers & landmarks\n  \
              --reduced-motion, --rm         Pause animated flow pulses\n  \
              --flowgraph                    Generate flowgraph/graph.json and index.html\n  \
+             --sandbox                      Run full VIMAI inside isolated container (workspace only, no $HOME, --network=none)\n  \
+             --sandbox-exec                 Native editor; run repo-local hooks & Program cards in container sandbox\n  \
+             --restricted                   Native editor; block repo-local shell hooks, MCP tools & Program cards\n  \
+             --trust                        Trust current workspace for this session (without persisting)\n  \
              --help-accessibility, --a11y-help  Print full accessibility & WCAG guide\n  \
              -v, --version                  Print version\n  \
              -h, --help                     Print this help"
@@ -53,6 +57,20 @@ fn main() -> Result<()> {
             graph.entrypoints.len(),
             graph.exitpoints.len()
         );
+        return Ok(());
+    }
+
+    if args.iter().any(|a| a == "--sandbox") && !vimai::trust::is_in_sandbox() {
+        let passthrough: Vec<String> = args
+            .iter()
+            .skip(1)
+            .filter(|a| *a != "--sandbox")
+            .cloned()
+            .collect();
+        if let Err(err) = vimai::sandbox::launch_sandboxed_app(&cwd, &passthrough) {
+            eprintln!("VIMAI sandbox error: {}", err);
+            std::process::exit(1);
+        }
         return Ok(());
     }
 
@@ -149,6 +167,15 @@ fn run_app(
     }
     if args.iter().any(|a| a == "--reduced-motion" || a == "--rm") {
         app.config.accessibility.reduced_motion = true;
+    }
+    if args.iter().any(|a| a == "--sandbox-exec") {
+        app.enable_workspace_sandbox_mode();
+    } else if args.iter().any(|a| a == "--restricted") {
+        app.enter_workspace_restricted_mode();
+    } else if args.iter().any(|a| a == "--trust") {
+        app.trust_popup.is_visible = false;
+        app.set_workspace_trust_mode(vimai::trust::TrustMode::Trusted, true);
+        app.status_message = Some("Workspace trusted for this session".to_string());
     }
 
     let mut needs_redraw = true;

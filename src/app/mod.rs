@@ -26,8 +26,8 @@ pub use labels::routing::ViewportClass;
 pub use panes::TabClickAction;
 pub use types::{
     AccessibilityHelpPopup, FlowCanvasMode, LivePoliteness, OpenFilePopup, OpenFolderPopup,
-    OpenFolderPopupMode, RenamePopup, VimaiApp, ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID,
-    SECONDARY_PANE_ID,
+    OpenFolderPopupMode, RenamePopup, TrustPopup, VimaiApp, ICONS_PANE_ID, NAV_PANE_ID,
+    PRIMARY_PANE_ID, SECONDARY_PANE_ID,
 };
 
 impl VimaiApp {
@@ -105,6 +105,15 @@ impl VimaiApp {
             .unwrap_or(3);
         let next_pane_id = max_pane_id.saturating_add(1).max(4);
 
+        let (trust_mode, trust_reasons, hooks_trusted) = crate::trust::evaluate_startup_trust(cwd);
+        let initial_status = if !trust_reasons.is_empty() {
+            let mut parts = config_warnings;
+            parts.push("Workspace trust required (Restricted mode active)".to_string());
+            Some(parts.join(" | "))
+        } else {
+            (!config_warnings.is_empty()).then(|| config_warnings.join(" | "))
+        };
+
         let mut app = Self {
             cwd: cwd.to_path_buf(),
             config,
@@ -117,7 +126,7 @@ impl VimaiApp {
             help_scroll_offset: 0,
             help_visible_height: std::cell::Cell::new(20),
             accessibility_help_visible_height: std::cell::Cell::new(15),
-            status_message: (!config_warnings.is_empty()).then(|| config_warnings.join(" | ")),
+            status_message: initial_status,
             should_quit: false,
             next_pane_id,
             workspace_roots,
@@ -126,6 +135,13 @@ impl VimaiApp {
             open_file_popup: OpenFilePopup::default(),
             rename_popup: RenamePopup::default(),
             accessibility_help_popup: AccessibilityHelpPopup::default(),
+            trust_popup: TrustPopup {
+                is_visible: !trust_reasons.is_empty(),
+                reasons: trust_reasons,
+                selected: 0,
+            },
+            trust_mode,
+            hooks_trusted,
             pending_chord: None,
             active_file: None,
             comparing_files: Vec::new(),
@@ -149,6 +165,7 @@ impl VimaiApp {
             pending_terminal_alerts: std::cell::RefCell::new(Vec::new()),
         };
 
+        app.sidebar_host.notify_trust_mode(trust_mode, hooks_trusted);
         if let Some(ref name) = persisted.workspace_name {
             app.sidebar_host.notify_workspace_name(Some(name.clone()));
         }

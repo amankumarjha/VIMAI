@@ -70,6 +70,9 @@ pub enum SidebarCommand {
     CloseFlowCanvas,
     RunFlowPipeline,
     RunInTerminal(String),
+    TrustWorkspace,
+    SandboxWorkspace,
+    RevokeWorkspaceTrust,
     ScrollSidebar(i32),
 }
 
@@ -125,6 +128,7 @@ pub trait SidebarPlugin: Send {
     }
     fn set_workspace_name(&mut self, _name: Option<String>) {}
     fn set_active_file(&mut self, _path: Option<&Path>) {}
+    fn set_trust_mode(&mut self, _mode: crate::trust::TrustMode, _hooks_trusted: bool) {}
     fn current_branch(&self) -> Option<String> {
         None
     }

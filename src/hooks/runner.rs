@@ -9,6 +9,34 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::HookOutcome;
+use crate::trust::TrustMode;
+
+pub(super) fn run_command_with_mode(
+    cwd: &Path,
+    cmd_str: &str,
+    event_name: &str,
+    payload: &Value,
+    timeout_secs: u64,
+    mode: TrustMode,
+) -> Result<(i32, String, String), String> {
+    match mode {
+        TrustMode::Restricted => Err(
+            "Workspace not trusted (Restricted mode) — shell hook skipped".to_string(),
+        ),
+        TrustMode::Sandbox => {
+            let mut env_vars = HashMap::new();
+            env_vars.insert("CLAUDE_PROJECT_DIR".to_string(), cwd.to_string_lossy().to_string());
+            env_vars.insert("VIMAI_HOOK_EVENT".to_string(), event_name.to_string());
+            env_vars.insert("VIMAI_WORKSPACE".to_string(), cwd.to_string_lossy().to_string());
+            if let Some(prompt) = payload.get("prompt").and_then(Value::as_str) {
+                env_vars.insert("VIMAI_PROMPT".to_string(), prompt.to_string());
+            }
+            let bytes = serde_json::to_vec(payload).unwrap_or_default();
+            crate::sandbox::run_sandboxed_shell(cwd, cmd_str, &env_vars, Some(&bytes), timeout_secs)
+        }
+        TrustMode::Trusted => run_single_command(cwd, cmd_str, event_name, payload, timeout_secs),
+    }
+}
 
 pub(super) fn matcher_matches(matcher: Option<&str>, target: Option<&str>) -> bool {
     let Some(pattern) = matcher.map(str::trim).filter(|s| !s.is_empty() && *s != "*") else {

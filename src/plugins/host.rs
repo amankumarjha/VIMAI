@@ -145,6 +145,12 @@ impl SidebarHost {
         }
     }
 
+    pub fn notify_trust_mode(&mut self, mode: crate::trust::TrustMode, hooks_trusted: bool) {
+        for plugin in &mut self.plugins {
+            plugin.set_trust_mode(mode, hooks_trusted);
+        }
+    }
+
     pub fn poll_events(&mut self) -> bool {
         let mut had_event = false;
         for plugin in &mut self.plugins {

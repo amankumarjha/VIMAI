@@ -9,7 +9,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use crate::hooks::{run_hook_event, HookContext, HookEvent};
+use crate::hooks::{HookContext, HookEvent};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct McpServerSpec {
@@ -220,8 +220,30 @@ pub fn call_mcp_tool_with_hooks(
     tool_name: &str,
     arguments: Value,
 ) -> Result<Value, String> {
+    call_mcp_tool_with_mode(
+        cwd,
+        server_name,
+        tool_name,
+        arguments,
+        crate::trust::TrustMode::Trusted,
+    )
+}
+
+/// Calls an MCP tool under the given workspace `TrustMode` (blocked in `Restricted` mode).
+pub fn call_mcp_tool_with_mode(
+    cwd: &Path,
+    server_name: &str,
+    tool_name: &str,
+    arguments: Value,
+    mode: crate::trust::TrustMode,
+) -> Result<Value, String> {
+    if mode == crate::trust::TrustMode::Restricted {
+        return Err(
+            "Workspace not trusted (Restricted mode) — MCP tool call blocked".to_string(),
+        );
+    }
     let hook_tool = format!("mcp__{}__{}", server_name, tool_name);
-    let pre = run_hook_event(
+    let pre = crate::hooks::run_hook_event_with_mode(
         cwd,
         HookEvent::PreToolUse,
         &HookContext {
@@ -229,6 +251,7 @@ pub fn call_mcp_tool_with_hooks(
             tool_input: Some(arguments.clone()),
             ..Default::default()
         },
+        mode,
     );
     if pre.blocked {
         return Err(pre
@@ -248,7 +271,7 @@ pub fn call_mcp_tool_with_hooks(
         json!({ "name": tool_name, "arguments": effective_args }),
     )?;
 
-    let post = run_hook_event(
+    let post = crate::hooks::run_hook_event_with_mode(
         cwd,
         HookEvent::PostToolUse,
         &HookContext {
@@ -257,6 +280,7 @@ pub fn call_mcp_tool_with_hooks(
             tool_response: Some(result.clone()),
             ..Default::default()
         },
+        mode,
     );
     if post.blocked {
         return Err(post

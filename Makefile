@@ -13,9 +13,11 @@ HOST_HOME_MOUNT   := $(if $(and $(HOME),$(filter-out $(CURDIR),$(HOME))),-v "$(H
 DEV_IMAGE       := vimai-dev-env
 PROD_IMAGE      := vimai:prod
 PROD_CONTAINER  := vimai-prod
+SANDBOX_IMAGE   := vimai:sandbox
+SANDBOX_NETWORK ?= none
 INSTALL_PLAYWRIGHT_BROWSERS ?= 0
 
-.PHONY: build prod test check dev dev-build shell clean-prod clean
+.PHONY: build build-native run install sandbox-build sandbox sandbox-shell prod test check dev dev-build shell clean-prod clean
 
 # ── Clean up any leftover prod containers ──────────────────────────────────────
 clean-prod:
@@ -47,6 +49,51 @@ shell: dev-build
 		-v vimai-target-cache:$(CURDIR)/target \
 		-w $(CURDIR) \
 		$(DEV_IMAGE) bash
+
+# ── Day-to-day native host editor targets ─────────────────────────────────────
+build-native:
+	cargo build --release
+
+run:
+	cargo run --release
+
+install:
+	cargo install --path . --locked
+
+# ── Isolated sandbox container (workspace-only mount, no $HOME, no --network=host) ──
+sandbox-build:
+	$(RUNTIME) build --target prod --build-arg INSTALL_PLAYWRIGHT_BROWSERS=$(INSTALL_PLAYWRIGHT_BROWSERS) -t $(SANDBOX_IMAGE) .
+
+sandbox: sandbox-build
+	$(RUNTIME) run --rm -it \
+		--network=$(SANDBOX_NETWORK) \
+		--pids-limit=512 \
+		$(USERNS_FLAG) \
+		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
+		-e HOME=/tmp/vimai-home \
+		-e VIMAI_SANDBOX=1 \
+		-e TERM=xterm-256color \
+		-e COLORTERM=truecolor \
+		-e VIMAI_WORKSPACE_NAME=$(notdir $(CURDIR)) \
+		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
+		-w $(CURDIR) \
+		$(SANDBOX_IMAGE)
+
+sandbox-shell: sandbox-build
+	$(RUNTIME) run --rm -it \
+		--network=$(SANDBOX_NETWORK) \
+		--pids-limit=512 \
+		$(USERNS_FLAG) \
+		$(USER_FLAG) \
+		$(SECURITY_OPT_FLAG) \
+		-e HOME=/tmp/vimai-home \
+		-e VIMAI_SANDBOX=1 \
+		-e TERM=xterm-256color \
+		-e COLORTERM=truecolor \
+		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \
+		-w $(CURDIR) \
+		$(SANDBOX_IMAGE) bash
 
 # ── Build release binary inside container ─────────────────────────────────────
 build:

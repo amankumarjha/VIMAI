@@ -2,6 +2,7 @@ pub mod help_modals;
 pub mod panes;
 pub mod popups;
 mod suggestion_popup;
+mod trust_popup;
 
 use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout, Rect},

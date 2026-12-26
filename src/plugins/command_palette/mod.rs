@@ -55,6 +55,9 @@ impl CommandPalettePlugin {
             CommandPaletteItem { id: "agents_list", label: "Agents: List", command: SidebarCommand::InspectExtensions("agents".to_string()) },
             CommandPaletteItem { id: "skills_list", label: "Skills: List", command: SidebarCommand::InspectExtensions("skills".to_string()) },
             CommandPaletteItem { id: "mcp_list", label: "MCP: List Servers", command: SidebarCommand::InspectExtensions("mcp".to_string()) },
+            CommandPaletteItem { id: "workspace_trust", label: "Workspace: Trust", command: SidebarCommand::TrustWorkspace },
+            CommandPaletteItem { id: "workspace_sandbox", label: "Workspace: Sandbox Exec", command: SidebarCommand::SandboxWorkspace },
+            CommandPaletteItem { id: "workspace_revoke_trust", label: "Workspace: Revoke Trust", command: SidebarCommand::RevokeWorkspaceTrust },
         ];
 
         Self {

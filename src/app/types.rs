@@ -54,6 +54,13 @@ pub struct AccessibilityHelpPopup {
     pub scroll_offset: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TrustPopup {
+    pub is_visible: bool,
+    pub reasons: Vec<String>,
+    pub selected: usize,
+}
+
 pub struct VimaiApp {
     pub cwd: PathBuf,
     pub config: Config,
@@ -75,6 +82,9 @@ pub struct VimaiApp {
     pub open_file_popup: OpenFilePopup,
     pub rename_popup: RenamePopup,
     pub accessibility_help_popup: AccessibilityHelpPopup,
+    pub trust_popup: TrustPopup,
+    pub trust_mode: crate::trust::TrustMode,
+    pub hooks_trusted: bool,
     pub pending_chord: Option<crate::input::KeyCombo>,
     pub active_file: Option<PathBuf>,
     pub comparing_files: Vec<PathBuf>,

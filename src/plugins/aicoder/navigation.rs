@@ -48,13 +48,14 @@ impl AiCoderPlugin {
                 AiCoderSection::Ask => Some(self.ask_input.trim_end().to_string()),
                 _ => Some(self.active_section.title().to_string()),
             };
-            let pre = crate::hooks::run_hook_event(
+            let pre = crate::hooks::run_hook_event_with_mode(
                 &self.cwd,
                 crate::hooks::HookEvent::UserPromptSubmit,
                 &crate::hooks::HookContext {
                     prompt: prompt_text,
                     ..Default::default()
                 },
+                self.effective_hook_mode(),
             );
             if pre.blocked {
                 let reason = pre

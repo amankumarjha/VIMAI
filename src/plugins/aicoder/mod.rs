@@ -74,6 +74,8 @@ pub struct AiCoderPlugin {
     hook_tx: std::sync::mpsc::Sender<crate::hooks::HookOutcome>,
     hook_rx: std::sync::mpsc::Receiver<crate::hooks::HookOutcome>,
     async_io: bool,
+    trust_mode: crate::trust::TrustMode,
+    hooks_trusted: bool,
     in_flight_flow_run: bool,
     flow_job_tx: std::sync::mpsc::Sender<custom_flow::FlowExecutionOutcome>,
     flow_job_rx: std::sync::mpsc::Receiver<custom_flow::FlowExecutionOutcome>,
@@ -120,6 +122,8 @@ impl AiCoderPlugin {
             hook_tx,
             hook_rx,
             async_io: false,
+            trust_mode: crate::trust::TrustMode::Trusted,
+            hooks_trusted: true,
             in_flight_flow_run: false,
             flow_job_tx,
             flow_job_rx,
@@ -134,12 +138,21 @@ impl AiCoderPlugin {
             .is_file()
     }
 
+    pub(super) fn effective_hook_mode(&self) -> crate::trust::TrustMode {
+        if self.hooks_trusted || self.trust_mode == crate::trust::TrustMode::Sandbox {
+            self.trust_mode
+        } else {
+            crate::trust::TrustMode::Restricted
+        }
+    }
+
     pub(super) fn trigger_post_prompt_hooks(&self, prompt_label: &str) {
         if self.async_io {
-            crate::hooks::spawn_post_prompt_hooks(
+            crate::hooks::spawn_post_prompt_hooks_with_mode(
                 self.cwd.clone(),
                 self.post_prompt_hooks.clone(),
                 prompt_label.to_string(),
+                self.effective_hook_mode(),
                 self.hook_tx.clone(),
             );
         }
@@ -183,18 +196,20 @@ impl AiCoderPlugin {
         let target_file = file_path.map(Path::to_path_buf);
         let tx = self.flow_job_tx.clone();
         self.in_flight_flow_run = true;
+        let trust_mode = self.trust_mode;
         let fallback_cards = cards.clone();
         let fallback_edges = edges.clone();
         let fallback_filename = flow_filename.clone();
         std::thread::spawn(move || {
             let outcome = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                custom_flow::execute_graph_snapshot(
+                custom_flow::execute_graph_snapshot_with_mode(
                     flow_filename,
                     cards,
                     edges,
                     cwd,
                     openai,
                     target_file,
+                    trust_mode,
                 )
             })) {
                 Ok(out) => out,
