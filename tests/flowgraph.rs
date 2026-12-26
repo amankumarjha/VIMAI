@@ -190,3 +190,44 @@ fn flow_graph_click_updates_status_and_preserves_selection_on_reopen_or_reload()
     app.reload_flow_graph_canvas();
     assert_eq!(app.flow_graph_canvas.selected_card_id.as_deref(), Some("src/helper.rs"));
 }
+
+#[test]
+fn saved_custom_flows_do_not_hijack_flow_graph_on_startup_or_aicoder_activate() {
+    use vimai::plugins::SidebarCommand;
+
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
+    // Create both a saved custom task flow (Task 1: Print hello) and flowgraph/graph.json.
+    fs::create_dir_all(root.join("flows")).unwrap();
+    fs::write(
+        root.join("flows/flow_20261226T000000Z.json"),
+        r#"{"name":"Task Flow","created_at_utc":"2026-12-26T00:00:00Z","updated_at_utc":"2026-12-26T00:00:00Z","cards":[{"id":"custom_1","title":"Task 1","subtitle":"[TASK]","icon":"◈","card_kind":"Task","execution_kind":"Parallel","status":"Pending","is_disabled":false,"policy":"","summary":"","payload_kind":"Prompt","prompt":"Print hello","files":[],"schedule":null,"schedule_enabled":false,"response":"","base_x":4,"base_y":4,"x":4,"y":4,"width":30,"height":6,"inner_cards":[],"inner_edges":[],"is_collapsed":false}],"edges":[]}"#,
+    )
+    .unwrap();
+    generate_flow_graph(root).unwrap();
+
+    let mut app = VimaiApp::new(root).unwrap();
+    assert!(app.flow_canvas_active);
+    assert_eq!(app.flow_canvas_mode, FlowCanvasMode::FlowGraph);
+    assert_eq!(app.active_flow_canvas().cards[0].id, "src/main.rs");
+
+    // Re-activating AiCoder keeps FlowGraph (does not switch to Task 1 custom flow).
+    let cmds = app.sidebar_host.activate_view("aicoder");
+    assert!(cmds.contains(&SidebarCommand::OpenFlowGraph));
+    assert!(!cmds.contains(&SidebarCommand::OpenCustomFlowCanvas));
+    for c in cmds {
+        app.apply_sidebar_command(c);
+    }
+    assert_eq!(app.flow_canvas_mode, FlowCanvasMode::FlowGraph);
+    assert_eq!(app.active_flow_canvas().cards[0].id, "src/main.rs");
+
+    // Clicking/selecting [1] Flow header also opens FlowGraph.
+    let header_cmds = app
+        .sidebar_host
+        .get_plugin_mut("aicoder")
+        .unwrap()
+        .execute_by_index(0, &app.config);
+    assert!(header_cmds.contains(&SidebarCommand::OpenFlowGraph));
+}

@@ -128,6 +128,13 @@ impl AiCoderPlugin {
         }
     }
 
+    pub(super) fn has_flow_graph(&self) -> bool {
+        self.cwd
+            .join(crate::flowgraph::FLOWGRAPH_DIR)
+            .join(crate::flowgraph::FLOWGRAPH_JSON)
+            .is_file()
+    }
+
     pub(super) fn trigger_post_prompt_hooks(&self, prompt_label: &str) {
         if self.async_io && !self.post_prompt_hooks.is_empty() {
             crate::hooks::spawn_post_prompt_hooks(
@@ -338,6 +345,7 @@ impl SidebarPlugin for AiCoderPlugin {
 
     fn on_activated(&mut self) -> Vec<SidebarCommand> {
         self.custom_flow_workflow.refresh_saved_flows();
+        let has_flow_graph = self.has_flow_graph();
         if !self.custom_flow_workflow.saved_flows.is_empty() {
             self.active_section = AiCoderSection::AddFlow;
             self.custom_flow_workflow.is_expanded = true;
@@ -356,11 +364,15 @@ impl SidebarPlugin for AiCoderPlugin {
                 let fname = self.custom_flow_workflow.saved_flows[target_idx].filename.clone();
                 self.custom_flow_workflow.switch_to_flow(&fname);
             }
-            self.selected = 2 + target_idx;
+            self.selected = if has_flow_graph { 0 } else { 2 + target_idx };
         }
         let mut cmds = vec![SidebarCommand::ClearStatus];
         if self.active_section == AiCoderSection::AddFlow {
-            cmds.push(SidebarCommand::OpenCustomFlowCanvas);
+            cmds.push(if has_flow_graph {
+                SidebarCommand::OpenFlowGraph
+            } else {
+                SidebarCommand::OpenCustomFlowCanvas
+            });
         } else {
             cmds.push(SidebarCommand::CloseFlowCanvas);
         }

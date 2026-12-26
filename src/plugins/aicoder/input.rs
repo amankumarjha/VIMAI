@@ -106,7 +106,12 @@ impl AiCoderPlugin {
             AiCoderNavTarget::FlowHeader => {
                 self.active_section = AiCoderSection::AddFlow;
                 self.is_editing_custom_flow = false;
-                vec![SidebarCommand::OpenCustomFlowCanvas, SidebarCommand::FocusEditor]
+                let open_cmd = if self.has_flow_graph() {
+                    SidebarCommand::OpenFlowGraph
+                } else {
+                    SidebarCommand::OpenCustomFlowCanvas
+                };
+                vec![open_cmd, SidebarCommand::FocusEditor]
             }
             AiCoderNavTarget::NewFlow => {
                 self.active_section = AiCoderSection::AddFlow;

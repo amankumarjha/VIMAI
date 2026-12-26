@@ -197,8 +197,12 @@ impl AiCoderPlugin {
                 self.active_section = AiCoderSection::AddFlow;
                 self.is_editing_ask = false;
                 self.is_editing_custom_flow = false;
-                self.custom_flow_workflow.canvas.rearrange_cards();
-                vec![SidebarCommand::OpenCustomFlowCanvas]
+                if self.has_flow_graph() {
+                    vec![SidebarCommand::OpenFlowGraph]
+                } else {
+                    self.custom_flow_workflow.canvas.rearrange_cards();
+                    vec![SidebarCommand::OpenCustomFlowCanvas]
+                }
             }
             AiCoderNavTarget::NewFlow => {
                 self.active_section = AiCoderSection::AddFlow;

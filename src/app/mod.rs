@@ -150,9 +150,15 @@ impl VimaiApp {
             .get_plugin("aicoder")
             .and_then(|p| p.custom_flow_canvas())
             .is_some_and(|c| !c.cards.is_empty());
-        if initial_sidebar_view == "aicoder" && has_saved_flows {
-            for cmd in initial_view_cmds {
-                app.apply_sidebar_command(cmd);
+        if initial_sidebar_view == "aicoder" {
+            if app.flow_canvas_mode == FlowCanvasMode::FlowGraph {
+                let prev_focus = app.focused.clone();
+                app.open_flow_graph_canvas();
+                app.focused = prev_focus;
+            } else if has_saved_flows {
+                for cmd in initial_view_cmds {
+                    app.apply_sidebar_command(cmd);
+                }
             }
         }
 
