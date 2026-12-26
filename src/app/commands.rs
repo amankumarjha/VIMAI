@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use crate::layout::SplitDirection;
+use crate::layout::{activate_tab, collect_leaf_ids, split_leaf, SplitDirection};
 use crate::plugins::SidebarCommand;
 
-use super::types::{ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID, VimaiApp};
+use super::types::{ICONS_PANE_ID, NAV_PANE_ID, PRIMARY_PANE_ID, SECONDARY_PANE_ID, VimaiApp};
 
 impl VimaiApp {
     pub(crate) fn activate_sidebar_view(&mut self, id: &str) {
@@ -285,6 +285,51 @@ impl VimaiApp {
                 let max_scroll = total.saturating_sub(1);
                 self.scroll_sidebar(delta, max_scroll);
             }
+            SidebarCommand::RunInTerminal(command) => self.run_command_in_terminal(&command),
         }
+    }
+
+    /// Opens or reuses the terminal pane and executes `command` inside it.
+    pub fn run_command_in_terminal(&mut self, command: &str) {
+        self.flow_terminal_collapsed = false;
+        self.maximized_pane = None;
+
+        let mut leaf_ids = Vec::new();
+        collect_leaf_ids(&self.layout, &mut leaf_ids);
+        if !leaf_ids.contains(&SECONDARY_PANE_ID) {
+            let anchor = if leaf_ids.contains(&PRIMARY_PANE_ID) {
+                PRIMARY_PANE_ID
+            } else {
+                self.get_active_pane_id()
+            };
+            split_leaf(
+                &mut self.layout,
+                anchor,
+                SECONDARY_PANE_ID,
+                SplitDirection::Horizontal,
+            );
+        }
+
+        let is_alive = self
+            .panes
+            .get_mut(&SECONDARY_PANE_ID)
+            .is_some_and(|s| s.is_alive());
+        if !is_alive {
+            self.spawn_pane_session(SECONDARY_PANE_ID, "bash", None);
+        }
+
+        let line = format!("{}\r", command);
+        let write_err = self
+            .panes
+            .get_mut(&SECONDARY_PANE_ID)
+            .and_then(|s| s.write_bytes(line.as_bytes()).err())
+            .map(|e| e.to_string());
+
+        activate_tab(&mut self.layout, SECONDARY_PANE_ID);
+        self.focused = SECONDARY_PANE_ID.to_string();
+        self.status_message = Some(match write_err {
+            Some(err) => format!("Failed to run '{}': {}", command, err),
+            None => format!("Running: {}", command),
+        });
     }
 }

@@ -44,6 +44,11 @@ impl CommandPalettePlugin {
             CommandPaletteItem { id: "toggle_high_contrast", label: "Toggle High Contrast (WCAG AAA)", command: SidebarCommand::ToggleHighContrast },
             CommandPaletteItem { id: "toggle_screen_reader", label: "Toggle Screen Reader Mode", command: SidebarCommand::ToggleScreenReader },
             CommandPaletteItem { id: "open_flow_canvas", label: "Open Flow (Parallel & Sequential DAG)", command: SidebarCommand::OpenFlowCanvas },
+            CommandPaletteItem { id: "openspec_init", label: "OpenSpec: Init", command: SidebarCommand::RunInTerminal("npx -y @fission-ai/openspec@latest init".to_string()) },
+            CommandPaletteItem { id: "openspec_list", label: "OpenSpec: List", command: SidebarCommand::RunInTerminal("npx -y @fission-ai/openspec@latest list".to_string()) },
+            CommandPaletteItem { id: "openspec_validate", label: "OpenSpec: Validate", command: SidebarCommand::RunInTerminal("npx -y @fission-ai/openspec@latest validate --all".to_string()) },
+            CommandPaletteItem { id: "playwright_mcp", label: "Playwright MCP: Start", command: SidebarCommand::RunInTerminal("npx -y @playwright/mcp@latest --headless".to_string()) },
+            CommandPaletteItem { id: "ponytail_install", label: "Ponytail: Install", command: SidebarCommand::RunInTerminal("npx -y skills add DietrichGebert/ponytail --skill ponytail".to_string()) },
         ];
 
         Self {

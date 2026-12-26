@@ -13,6 +13,7 @@ HOST_HOME_MOUNT   := $(if $(and $(HOME),$(filter-out $(CURDIR),$(HOME))),-v "$(H
 DEV_IMAGE       := vimai-dev-env
 PROD_IMAGE      := vimai:prod
 PROD_CONTAINER  := vimai-prod
+INSTALL_PLAYWRIGHT_BROWSERS ?= 0
 
 .PHONY: build prod test check dev dev-build shell clean-prod clean
 
@@ -49,7 +50,7 @@ shell: dev-build
 
 # ── Build release binary inside container ─────────────────────────────────────
 build:
-	$(RUNTIME) build --target prod -t $(PROD_IMAGE) .
+	$(RUNTIME) build --target prod --build-arg INSTALL_PLAYWRIGHT_BROWSERS=$(INSTALL_PLAYWRIGHT_BROWSERS) -t $(PROD_IMAGE) .
 
 # ── Run the production image ──────────────────────────────────────────────────
 dev: clean-prod build

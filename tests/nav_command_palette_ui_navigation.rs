@@ -75,10 +75,17 @@ fn test_nav_command_palette_ui_enter_executes_selected_commands_and_visual_marke
     plugin.selected = 11;
     assert_eq!(plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg), vec![SidebarCommand::RestoreDeleted]);
 
-    // Last Item: OpenFlowCanvas
+    // Item 17: OpenFlowCanvas
+    plugin.selected = 17;
+    assert_eq!(plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg), vec![SidebarCommand::OpenFlowCanvas]);
+
+    // Last Item: Ponytail: Install
     let last_idx = plugin.items.len() - 1;
     plugin.selected = last_idx;
-    assert_eq!(plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg), vec![SidebarCommand::OpenFlowCanvas]);
+    assert_eq!(
+        plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg),
+        vec![SidebarCommand::RunInTerminal("npx -y skills add DietrichGebert/ponytail --skill ponytail".to_string())]
+    );
 
     // ── 2. Verify visual indicator > on selected row ──────────────────────────
     plugin.selected = 0;

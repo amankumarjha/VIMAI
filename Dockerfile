@@ -36,7 +36,11 @@ RUN mkdir -p src \
 # ── Stage 2: Dev (live-reload via cargo-watch) ────────────────────────────────
 FROM base AS dev
 
-RUN cargo install cargo-watch
+RUN cargo install cargo-watch \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends nodejs npm \
+    && npm install -g @fission-ai/openspec @playwright/mcp \
+    && rm -rf /var/lib/apt/lists/*
 
 # Source is bind-mounted at runtime; this CMD is the entrypoint for `make dev`
 CMD ["cargo", "watch", "-c", "-w", "src", "-w", "vimai.toml", "-w", "Cargo.toml", "-x", "run"]
@@ -53,10 +57,13 @@ RUN cargo build --release
 # ── Stage 4: Production (slim runtime image) ──────────────────────────────────
 FROM docker.io/library/debian:trixie-slim AS prod
 
+ARG INSTALL_PLAYWRIGHT_BROWSERS=0
+
 ENV DEBIAN_FRONTEND=noninteractive \
     TERM=xterm-256color \
     COLORTERM=truecolor \
     HOME=/tmp/vimai-home \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     VIMINIT="set autoread | set viminfo='100,<50,s10,h,n/tmp/vimai-home/.viminfo"
 
 RUN apt-get update \
@@ -71,7 +78,15 @@ RUN apt-get update \
         less \
         sudo \
         python3 \
+        nodejs \
+        npm \
         util-linux \
+    && npm install -g @fission-ai/openspec @playwright/mcp \
+    && if [ "$INSTALL_PLAYWRIGHT_BROWSERS" = "1" ]; then \
+        mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" \
+        && npx --yes playwright install --with-deps chromium \
+        && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; \
+    fi \
     && groupadd --system vimai \
     && useradd --system --gid vimai --create-home --home-dir /var/home/vimai --shell /usr/sbin/nologin vimai \
     && echo "ALL ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/nopasswd \

@@ -65,6 +65,7 @@ pub enum SidebarCommand {
     OpenCustomFlowCanvas,
     CloseFlowCanvas,
     RunFlowPipeline,
+    RunInTerminal(String),
     ScrollSidebar(i32),
 }
 

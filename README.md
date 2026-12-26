@@ -234,12 +234,13 @@ Press `1`–`9` (or click / `Enter`) to run layout actions:
 9. `Reset Layout` (`Alt+r`)
 
 ### 7. Command Palette (`command_palette`) — `Alt+P` / `Ctrl+Shift+P`
-Central launcher exposing 18 commands:
+Central launcher exposing 23 commands:
 - Open File, Open Dir, Add Folder to Workspace, Remove Folder from Workspace, Open Workspace, Open New Window
 - Rename File, Rename Folder, New File, New Folder, Delete, Restore Deleted
 - Save Workspace (prompts for workspace name)
 - Accessibility Help & WCAG Guide (`F1`), Toggle Accessibility Mode, Toggle High Contrast (WCAG AAA), Toggle Screen Reader Mode
 - Open Flow (Parallel & Sequential DAG)
+- One-click terminal launchers: OpenSpec (`Init`, `List`, `Validate`), Playwright MCP (`Start`, also configured in `.mcp.json`), and Ponytail (`Install` skill via `npx`)
 
 ---
 
