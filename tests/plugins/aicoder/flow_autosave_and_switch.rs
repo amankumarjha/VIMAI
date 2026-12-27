@@ -88,12 +88,12 @@ fn aicoder_multiple_flows_new_and_cycle_and_click_switching() {
     }));
     let flow2_name = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
     assert_ne!(flow1_name, flow2_name);
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 3);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 0);
 
     // Add 2 cards to second flow
     plugin.custom_flow_workflow.add_loop_card("loop 1", CardPayloadKind::Program);
     plugin.custom_flow_workflow.add_loop_card("loop 2", CardPayloadKind::Program);
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 5);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 2);
 
     // Verify both files exist in flows/
     let flows_dir = dir.path().join("flows");
@@ -123,7 +123,7 @@ fn aicoder_multiple_flows_new_and_cycle_and_click_switching() {
         SidebarCommand::SetStatus(msg) => msg.contains("Loaded flow") && msg.contains(&flow2_name),
         _ => false,
     }));
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 5);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 2);
 }
 
 #[test]

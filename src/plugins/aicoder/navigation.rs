@@ -191,7 +191,7 @@ impl AiCoderPlugin {
     }
 
     pub fn update_navigation_selection(&mut self, new_selected: usize) -> Vec<SidebarCommand> {
-        self.custom_flow_workflow.refresh_saved_flows();
+        self.custom_flow_workflow.autosave();
         let max_selectable = self.max_menu_index();
         let clamped = new_selected.min(max_selectable);
         self.selected = clamped;

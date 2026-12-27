@@ -70,12 +70,13 @@ fn test_simultaneous_chat_in_sidebar_and_flow_canvas_in_editor() {
     // Verify Flow Canvas is active in Editor (Pane 1)
     assert!(app.is_flow_canvas_active());
 
-    // 3. Simultaneously verify Sidebar renders the Flow interface
+    // 3. Simultaneously verify Sidebar renders the Flow interface (new flow starts blank with 0 cards)
+    assert!(app.active_flow_canvas().cards.is_empty());
     let sidebar_lines = app.sidebar_host.render_active_lines(40);
     assert!(sidebar_lines.iter().any(|l| l.contains("Flow")));
     assert!(sidebar_lines
         .iter()
-        .any(|l| l.contains("3 cards") || l.to_lowercase().contains("cards")));
+        .any(|l| l.to_lowercase().contains("blank") || l.to_lowercase().contains("0 cards")));
 
     // 4. Simultaneously verify Editor Area (Pane 1) renders the Flow Canvas toolbar
     let editor_area = Rect::new(0, 0, 120, 35);
@@ -84,7 +85,11 @@ fn test_simultaneous_chat_in_sidebar_and_flow_canvas_in_editor() {
     assert!(combined_canvas.contains("Run Flow (r)"));
     assert!(combined_canvas.contains("New Card"));
 
-    // 5. Submit feature request from Chat in sidebar and verify RunFlowPipeline triggers execution
+    // 5. Add a card and verify RunFlowPipeline triggers execution
+    app.active_flow_canvas_mut().add_custom_card_with_details(
+        "echo ok",
+        vimai::flow_canvas::card::ExecutionKind::Parallel,
+    );
     app.apply_sidebar_command(vimai::plugins::SidebarCommand::RunFlowPipeline);
     assert!(app.active_flow_canvas().is_running);
 }

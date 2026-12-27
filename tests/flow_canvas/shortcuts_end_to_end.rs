@@ -54,9 +54,9 @@ fn test_vimai_app_all_flow_shortcuts_end_to_end() {
     assert!(app.active_flow_canvas().is_renaming());
     app.handle_key_event(KeyCode::Esc, KeyModifiers::empty());
 
-    // Shift+N creates a new flow in sidebar with 3 default tasks, Shift+F switches back to saved flow
+    // Shift+N creates an empty new flow in sidebar, Shift+F switches back to saved flow
     app.handle_key_event(KeyCode::Char('N'), KeyModifiers::SHIFT);
-    assert_eq!(app.active_flow_canvas().cards.len(), 3);
+    assert_eq!(app.active_flow_canvas().cards.len(), 0);
     app.handle_key_event(KeyCode::Char('F'), KeyModifiers::SHIFT);
     assert!(!app.active_flow_canvas().cards.is_empty());
 

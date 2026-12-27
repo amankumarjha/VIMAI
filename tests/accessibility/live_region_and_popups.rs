@@ -144,25 +144,14 @@ fn screen_reader_high_contrast_flow_canvas_and_roles_render_cleanly() {
     app.config.accessibility.reduced_motion = true;
 
     app.handle_key_event(KeyCode::Char('N'), KeyModifiers::SHIFT);
-    let prompts: Vec<&str> = app
-        .active_flow_canvas()
-        .cards
-        .iter()
-        .map(|c| c.prompt.as_str())
-        .collect();
-    assert_eq!(
-        prompts,
-        vec![
-            "Print hello",
-            "Add unit tests for it only if needed",
-            "Run unit tests only if needed",
-        ]
-    );
+    assert!(app.active_flow_canvas().cards.is_empty());
+    app.handle_key_event(KeyCode::Char('n'), KeyModifiers::empty());
+    assert_eq!(app.active_flow_canvas().cards.len(), 1);
 
     let mut terminal = Terminal::new(TestBackend::new(160, 45)).unwrap();
     terminal.draw(|f| app.render(f)).unwrap();
     let screen = buffer_to_string(terminal.backend().buffer());
-    assert!(screen.contains("[CARD 1/3 SELECTED]"));
+    assert!(screen.contains("[CARD 1/1 SELECTED]"));
     assert!(!screen.contains('·'));
 }
 

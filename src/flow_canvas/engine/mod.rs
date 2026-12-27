@@ -106,25 +106,6 @@ impl AgentFlowCanvas {
         }
     }
 
-    /// Creates a new custom flow pre-populated with 3 default sequential tasks.
-    pub fn new_with_default_tasks() -> Self {
-        let mut canvas = Self::new_empty();
-        let t1 = canvas.add_custom_card_with_details("Print hello", ExecutionKind::Parallel);
-        let t2 = canvas.add_custom_card_with_details(
-            "Add unit tests for it only if needed",
-            ExecutionKind::Sequential,
-        );
-        let t3 = canvas.add_custom_card_with_details(
-            "Run unit tests only if needed",
-            ExecutionKind::Sequential,
-        );
-        canvas.connect(&t1, &t2);
-        canvas.connect(&t2, &t3);
-        canvas.selected_card_id = Some(t1);
-        canvas.ensure_selected_visible();
-        canvas
-    }
-
     /// Creates the default Agent Workflow DAG.
     pub fn new_default_dag() -> Self {
         let cards = vec![

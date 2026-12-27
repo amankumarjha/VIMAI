@@ -8,9 +8,7 @@ impl VimaiApp {
     /// Persists custom flow JSON when a canvas link operation completes.
     pub fn autosave_flow_if_linked(&mut self, msg: &str) {
         if msg.starts_with("Linked [") && self.flow_canvas_mode == FlowCanvasMode::Custom {
-            if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
-                plugin.autosave_custom_flow();
-            }
+            self.autosave_custom_flow();
         }
     }
 
@@ -58,6 +56,12 @@ impl VimaiApp {
                     return;
                 }
                 self.autosave_flow_if_linked(&msg);
+                if self.flow_canvas_mode == FlowCanvasMode::Custom
+                    && self.active_flow_canvas().cards.is_empty()
+                    && (msg.contains("deleted") || msg.contains("removed"))
+                {
+                    self.autosave_custom_flow();
+                }
                 let lower = msg.to_lowercase();
                 if lower.contains("cannot")
                     || lower.contains("invalid")

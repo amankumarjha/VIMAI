@@ -175,6 +175,7 @@ impl SidebarPlugin for AiCoderPlugin {
     fn on_deactivated(&mut self) -> Vec<SidebarCommand> {
         self.is_editing_ask = false;
         self.is_editing_custom_flow = false;
+        self.custom_flow_workflow.autosave();
         vec![SidebarCommand::CloseFlowCanvas]
     }
 

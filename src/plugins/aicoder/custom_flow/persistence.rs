@@ -168,14 +168,12 @@ impl AddFlowWorkflow {
 
     pub fn new_flow(&mut self) -> String {
         self.autosave();
-        self.canvas = AgentFlowCanvas::new_with_default_tasks();
+        self.canvas = AgentFlowCanvas::new_empty();
         self.prompt_input.clear();
         self.prompt_cursor = 0;
         self.last_execution_result = None;
-
         let filename = generate_unique_flow_filename(&self.flows_dir());
         self.current_flow_filename = Some(filename.clone());
-
         self.sync_prompt_from_selected();
         self.autosave();
         self.status = format!("Started new flow [{}]", filename);
@@ -185,47 +183,49 @@ impl AddFlowWorkflow {
     pub fn switch_to_flow(&mut self, filename: &str) -> bool {
         self.autosave();
         let file_path = self.flows_dir().join(filename);
-        if let Ok(content) = std::fs::read_to_string(&file_path) {
-            if let Ok(data) = serde_json::from_str::<SavedFlowData>(&content) {
-                self.canvas.cards = data.cards;
-                self.canvas.edges = data.edges;
-                let restored_name = data
-                    .name
-                    .trim()
-                    .strip_suffix(".json")
-                    .unwrap_or(data.name.trim())
-                    .to_string();
-                if !restored_name.is_empty() {
-                    self.canvas.flow_name = restored_name;
-                }
-                normalize_legacy_default_titles(&mut self.canvas.cards);
-                self.canvas.ensure_loop_containers();
-                sanitize_edges_recursive(&mut self.canvas.cards, &mut self.canvas.edges);
-                let mut flat = Vec::new();
-                collect_all_cards_flat(&self.canvas.cards, &mut flat);
-                self.canvas.next_card_counter = flat
-                    .iter()
-                    .filter_map(|c| c.id.strip_prefix("custom_").and_then(|s| s.parse::<usize>().ok()))
-                    .max()
-                    .unwrap_or(flat.len());
-                self.canvas.cancel_rename();
-                self.canvas.cancel_rename_flow();
-                self.canvas.cancel_edit();
-                self.canvas.cancel_linking();
-                self.canvas.drag_state = crate::flow_canvas::DragState::None;
-                self.canvas.scroll_x = 0;
-                self.canvas.scroll_y = 0;
-                self.canvas.is_running = false;
-                self.canvas.finalize_graph_change();
-                self.canvas.selected_card_id = self.canvas.cards.first().map(|c| c.id.clone());
-                self.current_flow_filename = Some(filename.to_string());
-                self.status = format!("Loaded flow [{}]", filename);
-                self.sync_prompt_from_selected();
-                self.refresh_saved_flows();
-                return true;
-            }
+        let Ok(content) = std::fs::read_to_string(&file_path) else {
+            return false;
+        };
+        let Ok(data) = serde_json::from_str::<SavedFlowData>(&content) else {
+            return false;
+        };
+        if data.cards.is_empty() {
+            let _ = std::fs::remove_file(&file_path);
+            self.refresh_saved_flows();
+            return false;
         }
-        false
+        self.canvas.cards = data.cards;
+        self.canvas.edges = data.edges;
+        let restored = data.name.trim();
+        let restored_name = restored.strip_suffix(".json").unwrap_or(restored);
+        if !restored_name.is_empty() {
+            self.canvas.flow_name = restored_name.to_string();
+        }
+        normalize_legacy_default_titles(&mut self.canvas.cards);
+        self.canvas.ensure_loop_containers();
+        sanitize_edges_recursive(&mut self.canvas.cards, &mut self.canvas.edges);
+        let mut flat = Vec::new();
+        collect_all_cards_flat(&self.canvas.cards, &mut flat);
+        self.canvas.next_card_counter = flat
+            .iter()
+            .filter_map(|c| c.id.strip_prefix("custom_").and_then(|s| s.parse::<usize>().ok()))
+            .max()
+            .unwrap_or(flat.len());
+        self.canvas.cancel_rename();
+        self.canvas.cancel_rename_flow();
+        self.canvas.cancel_edit();
+        self.canvas.cancel_linking();
+        self.canvas.drag_state = crate::flow_canvas::DragState::None;
+        self.canvas.scroll_x = 0;
+        self.canvas.scroll_y = 0;
+        self.canvas.is_running = false;
+        self.canvas.finalize_graph_change();
+        self.canvas.selected_card_id = self.canvas.cards.first().map(|c| c.id.clone());
+        self.current_flow_filename = Some(filename.to_string());
+        self.status = format!("Loaded flow [{}]", filename);
+        self.sync_prompt_from_selected();
+        self.refresh_saved_flows();
+        true
     }
 
     pub fn rename_flow(&mut self, old_name: &str, new_name: &str) -> Option<String> {
@@ -271,7 +271,7 @@ impl AddFlowWorkflow {
     }
 
     fn cycle_flow_by(&mut self, forward: bool) -> Option<String> {
-        self.refresh_saved_flows();
+        self.autosave();
         if self.saved_flows.is_empty() {
             return None;
         }

@@ -74,9 +74,7 @@ impl VimaiApp {
         };
         if let Some((title, collapsed)) = toggled_loop {
             if self.flow_canvas_mode == FlowCanvasMode::Custom {
-                if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
-                    plugin.autosave_custom_flow();
-                }
+                self.autosave_custom_flow();
             }
             let msg = if collapsed {
                 format!("Collapsed Loop [{}]", title)
@@ -106,6 +104,12 @@ impl VimaiApp {
         }
     }
 
+    pub(crate) fn autosave_custom_flow(&mut self) {
+        if let Some(plugin) = self.sidebar_host.get_plugin_mut("aicoder") {
+            plugin.autosave_custom_flow();
+        }
+    }
+
     fn activate_flow_canvas(
         &mut self,
         mode: Option<FlowCanvasMode>,
@@ -113,6 +117,12 @@ impl VimaiApp {
         rearrange: bool,
     ) {
         let was_active = self.flow_canvas_active;
+        if was_active
+            && self.flow_canvas_mode == FlowCanvasMode::Custom
+            && mode.is_some_and(|m| m != FlowCanvasMode::Custom)
+        {
+            self.autosave_custom_flow();
+        }
         if let Some(m) = mode {
             self.flow_canvas_mode = m;
         }
@@ -217,6 +227,9 @@ impl VimaiApp {
     }
 
     pub fn close_flow_canvas(&mut self) {
+        if self.flow_canvas_active && self.flow_canvas_mode == FlowCanvasMode::Custom {
+            self.autosave_custom_flow();
+        }
         self.flow_canvas_active = false;
         self.flow_terminal_collapsed = false;
     }

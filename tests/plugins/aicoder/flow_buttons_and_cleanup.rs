@@ -39,12 +39,12 @@ fn aicoder_add_flow_button_creates_multiple_flows_on_multiple_clicks() {
     }));
     let flow2_name = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
     assert_ne!(flow1_name, flow2_name, "Second click should produce a distinct second flow filename");
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 3, "Second flow starts with 3 default tasks");
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 0, "Second flow starts empty with 0 cards");
 
     // Flow 2: Add two cards
     plugin.custom_flow_workflow.add_loop_card("flow 2 loop", CardPayloadKind::Program);
     plugin.custom_flow_workflow.add_condition_card("flow 2 cond", CardPayloadKind::Program);
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 5);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 2);
 
     // Third click on [1] Flow button MUST create a third flow!
     let rendered3 = plugin.render_lines(40);
@@ -57,16 +57,16 @@ fn aicoder_add_flow_button_creates_multiple_flows_on_multiple_clicks() {
     let flow3_name = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
     assert_ne!(flow2_name, flow3_name);
     assert_ne!(flow1_name, flow3_name);
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 3);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 0);
 
-    // Verify flow 1, flow 2, and flow 3 files exist in flows/ directory (3 default tasks autosaved)
+    // Verify flow 1 and flow 2 exist, while empty flow 3 is not saved until a card is added
     let flows_dir = dir.path().join("flows");
     assert!(flows_dir.join(&flow1_name).exists(), "Flow 1 file exists");
     assert!(flows_dir.join(&flow2_name).exists(), "Flow 2 file exists");
-    assert!(flows_dir.join(&flow3_name).exists(), "Flow 3 file exists with 3 default tasks");
-    assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 3);
+    assert!(!flows_dir.join(&flow3_name).exists(), "Empty Flow 3 file must not be saved");
+    assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 2);
 
-    // Adding a card to Flow 3 keeps it saved on disk
+    // Adding a card to Flow 3 saves it on disk
     plugin.custom_flow_workflow.add_condition_card("flow 3 cond", CardPayloadKind::Prompt);
     assert!(flows_dir.join(&flow3_name).exists(), "Flow 3 file exists after adding card");
     assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 3);
@@ -172,15 +172,15 @@ fn test_custom_flow_does_not_save_zero_card_flows_and_cleans_up_empty_files() {
     assert_eq!(count_json(), 0);
     assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 0);
 
-    // Creating a new flow populates 3 default tasks and autosaves it
+    // Creating a new flow starts empty (0 cards) and is NOT saved on disk
     plugin.custom_flow_workflow.new_flow();
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 3);
-    assert_eq!(count_json(), 1);
-    assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 1);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 0);
+    assert_eq!(count_json(), 0);
+    assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 0);
 
-    // Add another card -> still saved as 1 file with 4 cards
+    // Add a card -> saved as 1 file with 1 card
     plugin.custom_flow_workflow.add_condition_card("cond a", CardPayloadKind::Prompt);
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 4);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 1);
     assert_eq!(count_json(), 1);
     assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 1);
 
@@ -192,4 +192,67 @@ fn test_custom_flow_does_not_save_zero_card_flows_and_cleans_up_empty_files() {
     plugin.custom_flow_workflow.autosave();
     assert_eq!(count_json(), 0);
     assert_eq!(plugin.custom_flow_workflow.saved_flows.len(), 0);
+}
+
+#[test]
+fn moving_away_from_empty_flow_deletes_its_file() {
+    use vimai::flow_canvas::card::CardPayloadKind;
+
+    let dir = tempdir().unwrap();
+    let cfg = Config::default();
+    let mut plugin = AiCoderPlugin::new(dir.path(), &cfg);
+    let flows_dir = dir.path().join("flows");
+
+    // 1. Moving away via update_navigation_selection (to Summarize) deletes an empty flow file
+    plugin.custom_flow_workflow.add_condition_card("temp a", CardPayloadKind::Prompt);
+    let flow_a = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
+    assert!(flows_dir.join(&flow_a).exists());
+    plugin.custom_flow_workflow.canvas.cards.clear();
+    plugin.update_navigation_selection(plugin.index_for_section(AiCoderSection::Summarize));
+    assert!(!flows_dir.join(&flow_a).exists());
+    assert!(plugin.custom_flow_workflow.saved_flows.is_empty());
+
+    // 2. Moving away via on_deactivated deletes an empty flow file
+    plugin.custom_flow_workflow.new_flow();
+    plugin.custom_flow_workflow.add_condition_card("temp b", CardPayloadKind::Prompt);
+    let flow_b = plugin.custom_flow_workflow.current_flow_filename.clone().unwrap();
+    assert!(flows_dir.join(&flow_b).exists());
+    plugin.custom_flow_workflow.canvas.cards.clear();
+    let _ = plugin.on_deactivated();
+    assert!(!flows_dir.join(&flow_b).exists());
+    assert!(plugin.custom_flow_workflow.saved_flows.is_empty());
+
+    // 3. Moving away via close_flow_canvas in VimaiApp deletes an empty flow file
+    let mut app = vimai::app::VimaiApp::new(dir.path()).unwrap();
+    for c in app.sidebar_host.activate_view("aicoder") {
+        app.apply_sidebar_command(c);
+    }
+    let flow_c = {
+        let aicoder = app.sidebar_host.get_plugin_mut("aicoder").unwrap();
+        aicoder
+            .custom_flow_canvas_mut()
+            .unwrap()
+            .add_condition_card("temp c", CardPayloadKind::Prompt);
+        aicoder.autosave_custom_flow();
+        aicoder.custom_flow_canvas_mut().unwrap().cards.clear();
+        std::fs::read_dir(&flows_dir)
+            .unwrap()
+            .flatten()
+            .next()
+            .unwrap()
+            .path()
+    };
+    assert!(flow_c.exists());
+    app.close_flow_canvas();
+    assert!(!flow_c.exists());
+
+    // 4. Attempting to switch_to_flow a stale empty JSON file removes it and returns false
+    let stale_empty = flows_dir.join("stale_empty.json");
+    std::fs::write(
+        &stale_empty,
+        r#"{"name":"Empty","created_at_utc":"2026-12-27T00:00:00Z","updated_at_utc":"2026-12-27T00:00:00Z","cards":[],"edges":[]}"#,
+    )
+    .unwrap();
+    assert!(!plugin.custom_flow_workflow.switch_to_flow("stale_empty.json"));
+    assert!(!stale_empty.exists());
 }

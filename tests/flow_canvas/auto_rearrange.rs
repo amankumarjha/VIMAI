@@ -98,7 +98,7 @@ fn test_auto_rearrange_when_navigating_to_flow() {
     // Create Flow B (triggers autosave of Flow A with the displaced positions)
     app.handle_key_event(KeyCode::Char('N'), KeyModifiers::SHIFT);
     app.handle_key_event(KeyCode::Char('n'), KeyModifiers::empty());
-    assert_eq!(app.active_flow_canvas().cards.len(), 4);
+    assert_eq!(app.active_flow_canvas().cards.len(), 1);
 
     // Navigate down in sidebar to reach Flow A (saved flow item)
     // Index 0 = [1] Flow, 1 = [+ Flow], 2.. = saved flows sorted newest-first

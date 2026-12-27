@@ -226,7 +226,7 @@ fn test_reaching_older_saved_flows_and_editing_in_canvas() {
     // 7. Press Enter on flow 3: moves to Canvas to edit it!
     let enter_cmds3 = plugin.handle_key(KeyCode::Enter, KeyModifiers::empty(), &cfg);
     assert!(enter_cmds3.contains(&SidebarCommand::FocusEditor));
-    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 4);
+    assert_eq!(plugin.custom_flow_workflow.canvas.cards.len(), 1);
     assert!(
         plugin
             .custom_flow_workflow
