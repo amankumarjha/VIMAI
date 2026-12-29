@@ -17,7 +17,7 @@ RUN apt-get update \
         less \
         python3 \
     && mkdir -p /tmp/vimai-home/.vimai \
-    && chmod -R 777 /tmp/vimai-home \
+    && chmod -R 0755 /tmp/vimai-home \
     # Symlink /home -> /var/home so host bind-mounts on Fedora/Silverblue/OSTree match container paths.
     && mkdir -p /var/home \
     && if [ -d /home ] && [ ! -L /home ]; then rm -rf /home && ln -s var/home /home; fi \
@@ -28,7 +28,7 @@ COPY Cargo.toml Cargo.lock ./
 RUN mkdir -p src \
     && echo "fn main() {}" > src/main.rs \
     && touch src/lib.rs \
-    && cargo build \
+    && cargo build --locked \
     && rm -f src/main.rs src/lib.rs
 
 # ── Stage 2: Dev (live-reload via cargo-watch) ────────────────────────────────
@@ -50,10 +50,10 @@ COPY src ./src
 COPY tests ./tests
 COPY prompt.md ./prompt.md
 
-RUN cargo build --release
+RUN cargo build --release --locked
 
 # ── Stage 4: Production (slim runtime image) ──────────────────────────────────
-FROM docker.io/library/debian:trixie-slim AS prod
+FROM docker.io/library/debian:stable-slim AS prod
 
 ARG INSTALL_PLAYWRIGHT_BROWSERS=0
 
@@ -87,12 +87,12 @@ RUN apt-get update \
     && groupadd --system vimai \
     && useradd --system --gid vimai --create-home --home-dir /var/home/vimai --shell /usr/sbin/nologin vimai \
     && mkdir -p /tmp/vimai-home/.vimai \
-    && chmod -R 777 /tmp/vimai-home \
+    && chmod -R 0755 /tmp/vimai-home \
     # Symlink /home -> /var/home so host bind-mounts on Fedora/Silverblue/OSTree match container paths.
     && mkdir -p /var/home \
     && if [ -d /home ] && [ ! -L /home ]; then rm -rf /home && ln -s var/home /home; fi \
     && mkdir -p /workspace \
-    && chmod 777 /workspace \
+    && chmod 0755 /workspace \
     && chown -R vimai:vimai /tmp/vimai-home /workspace /var/home/vimai \
     && rm -rf /var/lib/apt/lists/*
 

@@ -9,7 +9,7 @@ pub mod text_input;
 
 pub use click::ClickTracker;
 pub use fs_walk::{
-    filter_case_insensitive_contains, is_ignored_dir_name, walk_workspace_files,
+    filter_case_insensitive_contains, is_ignored_dir_name, walk_workspace_files, write_file_atomic,
     IGNORED_DIR_NAMES,
 };
 pub use git_ops::{parse_porcelain_line, run_git_porcelain, sync_mtime, GitPorcelainLine};

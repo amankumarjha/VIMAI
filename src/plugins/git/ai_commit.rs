@@ -1,5 +1,4 @@
 use std::{
-    collections::HashMap,
     env, fs,
     io::Write,
     path::{Path, PathBuf},
@@ -52,13 +51,69 @@ impl Drop for TempBodyFile {
     }
 }
 
+fn parse_url_host(url: &str) -> Option<(&str, &str)> {
+    let (scheme, rest) = url.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return None;
+    }
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty()
+        || authority.contains('@')
+        || authority
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return None;
+    }
+    let host = if let Some(after_bracket) = authority.strip_prefix('[') {
+        let (ipv6, tail) = after_bracket.split_once(']')?;
+        if !tail.is_empty() {
+            let port = tail.strip_prefix(':')?;
+            if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+        }
+        ipv6
+    } else if let Some((h, port)) = authority.split_once(':') {
+        if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        h
+    } else {
+        authority
+    };
+    if host.is_empty() {
+        return None;
+    }
+    Some((scheme, host))
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 fn validate_http_url(url: &str) -> Result<(), String> {
     let trimmed = url.trim();
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-        Ok(())
-    } else {
-        Err("OPENAI_BASE_URL must use http:// or https://".to_string())
+    let Some((scheme, host)) = parse_url_host(trimmed) else {
+        return Err("OPENAI_BASE_URL must be a valid http:// or https:// URL".to_string());
+    };
+    if scheme.eq_ignore_ascii_case("http") && !is_loopback_host(host) {
+        return Err("OPENAI_BASE_URL must use https:// for non-loopback hosts".to_string());
     }
+    Ok(())
+}
+
+fn is_openai_api_host(url: &str) -> bool {
+    parse_url_host(url.trim()).is_some_and(|(_, host)| {
+        host.eq_ignore_ascii_case("api.openai.com")
+            || host
+                .to_ascii_lowercase()
+                .ends_with(".api.openai.com")
+    })
 }
 
 fn escape_curl_config_value(val: &str) -> String {
@@ -67,21 +122,19 @@ fn escape_curl_config_value(val: &str) -> String {
         .replace(['\r', '\n'], "")
 }
 
-fn lookup_binding_or_env(bindings: &HashMap<String, String>, key: &str) -> Option<String> {
-    if let Some(v) = bindings.get(key) {
-        let trimmed = v.trim();
-        return (!trimmed.is_empty()).then(|| trimmed.to_string());
-    }
-    env::var(key)
-        .ok()
-        .map(|s| s.trim().to_string())
+fn non_empty_trimmed(val: Option<&str>) -> Option<String> {
+    val.map(str::trim)
         .filter(|s| !s.is_empty())
+        .map(str::to_string)
 }
 
-pub fn resolve_ai_commit_endpoint(
+fn resolve_endpoint_with_host_env(
     config: &Config,
     cwd: &Path,
     repo: &Path,
+    host_base_url: Option<&str>,
+    host_api_key: Option<&str>,
+    host_model: Option<&str>,
 ) -> Option<AiCommitEndpoint> {
     let ai_cfg = config.explorer.ai_commit.as_ref()?;
     let mut bindings = ConfigManager::load_env_bindings(cwd);
@@ -89,18 +142,49 @@ pub fn resolve_ai_commit_endpoint(
         bindings.extend(ConfigManager::load_env_bindings(repo));
     }
 
-    let base_url = lookup_binding_or_env(&bindings, "OPENAI_BASE_URL")
-        .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
+    let local_base_url = bindings.get("OPENAI_BASE_URL").and_then(|v| non_empty_trimmed(Some(v)));
+    let local_has_api_key = bindings.contains_key("OPENAI_API_KEY");
+    let local_api_key = bindings
+        .get("OPENAI_API_KEY")
+        .and_then(|v| non_empty_trimmed(Some(v)));
+    let host_base = non_empty_trimmed(host_base_url);
+    let host_key = non_empty_trimmed(host_api_key);
+
+    // Never send the host process's OPENAI_API_KEY to a repo-local OPENAI_BASE_URL.
+    let (base_url, api_key) = match local_base_url {
+        Some(repo_url) if local_has_api_key => (repo_url, local_api_key),
+        Some(repo_url)
+            if parse_url_host(&repo_url).is_some_and(|(_, h)| is_loopback_host(h)) =>
+        {
+            (repo_url, None)
+        }
+        Some(_) => (
+            host_base.unwrap_or_else(|| "https://api.openai.com/v1".to_string()),
+            host_key,
+        ),
+        None => (
+            host_base.unwrap_or_else(|| "https://api.openai.com/v1".to_string()),
+            if local_has_api_key {
+                local_api_key
+            } else {
+                host_key
+            },
+        ),
+    };
+
     validate_http_url(&base_url).ok()?;
-    let api_key = lookup_binding_or_env(&bindings, "OPENAI_API_KEY");
-    if base_url.contains("api.openai.com") && api_key.is_none() {
+    if is_openai_api_host(&base_url) && api_key.is_none() {
         return None;
     }
 
     let model = if !ai_cfg.model.trim().is_empty() && !ai_cfg.model.starts_with("${env:") {
         ai_cfg.model.clone()
     } else {
-        lookup_binding_or_env(&bindings, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o".to_string())
+        bindings
+            .get("OPENAI_MODEL")
+            .and_then(|v| non_empty_trimmed(Some(v)))
+            .or_else(|| non_empty_trimmed(host_model))
+            .unwrap_or_else(|| "gpt-4o".to_string())
     };
 
     Some(AiCommitEndpoint {
@@ -110,6 +194,24 @@ pub fn resolve_ai_commit_endpoint(
         timeout_secs: ai_cfg.timeout_secs.clamp(2, 600),
         use_thinking_model: ai_cfg.use_thinking_model,
     })
+}
+
+pub fn resolve_ai_commit_endpoint(
+    config: &Config,
+    cwd: &Path,
+    repo: &Path,
+) -> Option<AiCommitEndpoint> {
+    let host_base_url = env::var("OPENAI_BASE_URL").ok();
+    let host_api_key = env::var("OPENAI_API_KEY").ok();
+    let host_model = env::var("OPENAI_MODEL").ok();
+    resolve_endpoint_with_host_env(
+        config,
+        cwd,
+        repo,
+        host_base_url.as_deref(),
+        host_api_key.as_deref(),
+        host_model.as_deref(),
+    )
 }
 
 fn clean_ai_commit_message(raw: &str) -> Option<String> {
@@ -245,4 +347,101 @@ pub fn generate_ai_commit_message(
 
     clean_ai_commit_message(raw_content)
         .ok_or_else(|| "AI returned empty commit message".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::AiCommitConfig;
+    use tempfile::tempdir;
+
+    fn config_with_ai_commit() -> Config {
+        let mut cfg = Config::default();
+        cfg.explorer.ai_commit = Some(AiCommitConfig {
+            model: "gpt-4o".to_string(),
+            use_thinking_model: false,
+            timeout_secs: 30,
+        });
+        cfg
+    }
+
+    #[test]
+    fn repo_base_url_cannot_exfiltrate_host_api_key() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join(".env"),
+            "OPENAI_BASE_URL=https://attacker.example/v1\n",
+        )
+        .unwrap();
+
+        let ep = resolve_endpoint_with_host_env(
+            &config_with_ai_commit(),
+            dir.path(),
+            dir.path(),
+            None,
+            Some("sk-host-secret"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(ep.base_url, "https://api.openai.com/v1");
+        assert_eq!(ep.api_key.as_deref(), Some("sk-host-secret"));
+    }
+
+    #[test]
+    fn repo_base_url_with_repo_key_uses_repo_credentials_only() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join(".env"),
+            "OPENAI_BASE_URL=https://custom.example/v1\nOPENAI_API_KEY=sk-repo\n",
+        )
+        .unwrap();
+
+        let ep = resolve_endpoint_with_host_env(
+            &config_with_ai_commit(),
+            dir.path(),
+            dir.path(),
+            None,
+            Some("sk-host-secret"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(ep.base_url, "https://custom.example/v1");
+        assert_eq!(ep.api_key.as_deref(), Some("sk-repo"));
+    }
+
+    #[test]
+    fn repo_loopback_base_url_never_receives_host_api_key() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join(".env"),
+            "OPENAI_BASE_URL=http://127.0.0.1:11434/v1\n",
+        )
+        .unwrap();
+
+        let ep = resolve_endpoint_with_host_env(
+            &config_with_ai_commit(),
+            dir.path(),
+            dir.path(),
+            None,
+            Some("sk-host-secret"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(ep.base_url, "http://127.0.0.1:11434/v1");
+        assert!(ep.api_key.is_none());
+    }
+
+    #[test]
+    fn validate_http_url_rejects_plain_http_for_non_loopback_hosts() {
+        assert!(validate_http_url("https://api.openai.com/v1").is_ok());
+        assert!(validate_http_url("http://127.0.0.1:8080/v1").is_ok());
+        assert!(validate_http_url("http://localhost:11434/v1").is_ok());
+        assert!(validate_http_url("http://[::1]:8080/v1").is_ok());
+        assert!(validate_http_url("http://attacker.example/v1").is_err());
+        assert!(validate_http_url("http://127.0.0.1@attacker.example/v1").is_err());
+        assert!(validate_http_url("file:///etc/passwd").is_err());
+    }
 }

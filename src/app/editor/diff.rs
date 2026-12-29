@@ -1,4 +1,6 @@
 use std::{
+    fs,
+    io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -6,6 +8,83 @@ use std::{
 use crate::swap_file::process_swap_files;
 
 use super::super::types::{VimaiApp, PRIMARY_PANE_ID};
+
+#[cfg(unix)]
+fn current_euid() -> u32 {
+    unsafe { libc::geteuid() }
+}
+
+/// Returns the per-user, per-PID private directory for git HEAD diff snapshots.
+pub fn diff_temp_dir() -> PathBuf {
+    #[cfg(unix)]
+    let name = format!("vimai_diff_u{}_p{}", current_euid(), std::process::id());
+    #[cfg(not(unix))]
+    let name = format!("vimai_diff_p{}", std::process::id());
+    std::env::temp_dir().join(name)
+}
+
+fn ensure_private_diff_dir(dir: &Path) -> Option<()> {
+    match fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if !meta.file_type().is_dir() || meta.file_type().is_symlink() {
+                return None;
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::{MetadataExt, PermissionsExt};
+                if meta.uid() != current_euid() {
+                    return None;
+                }
+                if meta.permissions().mode() & 0o077 != 0 {
+                    fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).ok()?;
+                }
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            let mut builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            builder.create(dir).ok()?;
+        }
+        Err(_) => return None,
+    }
+    Some(())
+}
+
+fn write_private_diff_file(temp_filename: &str, bytes: &[u8]) -> Option<PathBuf> {
+    if temp_filename.is_empty()
+        || temp_filename.contains(['/', '\\', '\0'])
+        || temp_filename == "."
+        || temp_filename == ".."
+    {
+        return None;
+    }
+    let temp_dir = diff_temp_dir();
+    ensure_private_diff_dir(&temp_dir)?;
+    let temp_path = temp_dir.join(temp_filename);
+
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut file = opts.open(&temp_path).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let meta = file.metadata().ok()?;
+        if !meta.is_file() || meta.uid() != current_euid() {
+            return None;
+        }
+    }
+    file.write_all(bytes).ok()?;
+    Some(temp_path)
+}
 
 impl VimaiApp {
     /// Checks if a file exists in git HEAD and has modifications compared to HEAD.
@@ -66,15 +145,7 @@ impl VimaiApp {
             format!("HEAD_{}.{}", file_stem, ext)
         };
 
-        let temp_dir = std::env::temp_dir().join("vimai_diff");
-        let _ = std::fs::create_dir_all(&temp_dir);
-        let temp_path = temp_dir.join(temp_filename);
-
-        if std::fs::write(&temp_path, &output.stdout).is_ok() {
-            Some(temp_path)
-        } else {
-            None
-        }
+        write_private_diff_file(&temp_filename, &output.stdout)
     }
 
     pub fn try_reload_active_file(&mut self) -> bool {
@@ -212,5 +283,27 @@ impl VimaiApp {
         );
         self.announce_polite(&msg);
         self.status_message = Some(msg);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diff_snapshot_uses_private_per_pid_dir_and_mode_600_file() {
+        let path = write_private_diff_file("HEAD_priv_check.rs", b"fn orig() {}\n").unwrap();
+        let dir = diff_temp_dir();
+        assert_eq!(path.parent(), Some(dir.as_path()));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir_mode = fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
+            let file_mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(dir_mode, 0o700);
+            assert_eq!(file_mode, 0o600);
+        }
+        assert!(write_private_diff_file("../escape.rs", b"nope").is_none());
+        let _ = fs::remove_file(&path);
     }
 }

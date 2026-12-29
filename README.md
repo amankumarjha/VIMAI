@@ -111,7 +111,7 @@ Defined in [src/main.rs](src/main.rs):
 | `-v`, `--version` | Print `VIMAI v1.0.0 (Rust)` and exit |
 | `-h`, `--help` | Print CLI help and exit |
 
-On startup (after handling informational flags), VIMAI calls `kill_existing_vimai_instances(&cwd)` to enforce a single instance per workspace and runs `git config --global --add safe.directory '*'` and `git config --global diff.tool vimdiff`.
+On startup (after handling informational flags), VIMAI calls `kill_existing_vimai_instances(&cwd)` to enforce a single instance per workspace and configures workspace-scoped `GIT_CONFIG_*` environment variables (`safe.directory=<cwd>` and `diff.tool=vimdiff`) so `~/.gitconfig` is never mutated.
 
 ---
 

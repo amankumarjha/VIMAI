@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::flow_canvas::card::FlowCard;
@@ -7,6 +7,7 @@ use crate::flow_canvas::engine::AgentFlowCanvas;
 use crate::flow_canvas::loop_container::{
     collect_all_cards_flat, normalize_legacy_default_titles, sanitize_edges_recursive,
 };
+use crate::shared::write_file_atomic;
 
 use super::AddFlowWorkflow;
 
@@ -27,6 +28,39 @@ pub struct SavedFlowSummary {
     pub card_count: usize,
     pub edge_count: usize,
     pub created_at_utc: String,
+}
+
+fn is_valid_flow_filename(name: &str) -> bool {
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(['/', '\\', '\0'])
+    {
+        return false;
+    }
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none()
+}
+
+fn resolve_flow_path(dir: &Path, filename: &str) -> Option<PathBuf> {
+    if !is_valid_flow_filename(filename) {
+        return None;
+    }
+    let candidate = dir.join(filename);
+    if dir.exists() {
+        let canon_dir = std::fs::canonicalize(dir).ok()?;
+        if let Ok(meta) = std::fs::symlink_metadata(&candidate) {
+            if meta.file_type().is_symlink() {
+                let canon_target = std::fs::canonicalize(&candidate).ok()?;
+                if canon_target.parent() != Some(canon_dir.as_path()) {
+                    return None;
+                }
+            } else if candidate.parent() != Some(dir) {
+                return None;
+            }
+        }
+    }
+    Some(candidate)
 }
 
 fn generate_unique_flow_filename(dir: &Path) -> String {
@@ -73,7 +107,6 @@ impl AddFlowWorkflow {
                         if let Ok(content) = std::fs::read_to_string(&path) {
                             if let Ok(data) = serde_json::from_str::<SavedFlowData>(&content) {
                                 if data.cards.is_empty() {
-                                    let _ = std::fs::remove_file(&path);
                                     continue;
                                 }
                                 list.push(SavedFlowSummary {
@@ -103,10 +136,12 @@ impl AddFlowWorkflow {
 
         if self.canvas.cards.is_empty() {
             if let Some(ref fname) = self.current_flow_filename {
-                let file_path = dir.join(fname);
-                if file_path.exists() {
-                    if let Err(err) = std::fs::remove_file(&file_path) {
-                        self.status = format!("Failed to remove empty flow '{}': {}", fname, err);
+                if let Some(file_path) = resolve_flow_path(&dir, fname) {
+                    if file_path.exists() {
+                        if let Err(err) = std::fs::remove_file(&file_path) {
+                            self.status =
+                                format!("Failed to remove empty flow '{}': {}", fname, err);
+                        }
                     }
                 }
             }
@@ -120,6 +155,10 @@ impl AddFlowWorkflow {
         }
 
         let fname = if let Some(ref name) = self.current_flow_filename {
+            if !is_valid_flow_filename(name) {
+                self.status = format!("Invalid flow filename '{}'", name);
+                return;
+            }
             name.clone()
         } else {
             let generated = generate_unique_flow_filename(&dir);
@@ -127,7 +166,10 @@ impl AddFlowWorkflow {
             generated
         };
 
-        let file_path = dir.join(&fname);
+        let Some(file_path) = resolve_flow_path(&dir, &fname) else {
+            self.status = format!("Invalid flow path '{}'", fname);
+            return;
+        };
         let now_utc = chrono::Utc::now().to_rfc3339();
         let existing_created = std::fs::read_to_string(&file_path)
             .ok()
@@ -154,7 +196,7 @@ impl AddFlowWorkflow {
 
         match serde_json::to_string_pretty(&data) {
             Ok(json_str) => {
-                if let Err(err) = std::fs::write(&file_path, json_str) {
+                if let Err(err) = write_file_atomic(&file_path, json_str.as_bytes()) {
                     self.status = format!("Failed to save flow '{}': {}", fname, err);
                 }
             }
@@ -181,8 +223,11 @@ impl AddFlowWorkflow {
     }
 
     pub fn switch_to_flow(&mut self, filename: &str) -> bool {
+        let Some(file_path) = resolve_flow_path(&self.flows_dir(), filename) else {
+            self.status = format!("Invalid flow filename '{}'", filename);
+            return false;
+        };
         self.autosave();
-        let file_path = self.flows_dir().join(filename);
         let Ok(content) = std::fs::read_to_string(&file_path) else {
             return false;
         };
@@ -247,8 +292,14 @@ impl AddFlowWorkflow {
         };
         let display_name = trimmed.strip_suffix(".json").unwrap_or(trimmed).to_string();
 
-        let old_path = dir.join(&old_clean);
-        let new_path = dir.join(&new_clean);
+        let Some(old_path) = resolve_flow_path(&dir, &old_clean) else {
+            self.status = format!("Invalid flow filename '{}'", old_name);
+            return None;
+        };
+        let Some(new_path) = resolve_flow_path(&dir, &new_clean) else {
+            self.status = format!("Invalid flow filename '{}'", trimmed);
+            return None;
+        };
         if old_path.exists() && old_clean != new_clean {
             if let Err(err) = std::fs::rename(&old_path, &new_path) {
                 self.status = format!("Failed to rename flow '{}': {}", old_clean, err);
@@ -296,5 +347,57 @@ impl AddFlowWorkflow {
 
     pub fn cycle_prev_flow(&mut self) -> Option<String> {
         self.cycle_flow_by(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::flow_canvas::card::CardPayloadKind;
+    use tempfile::tempdir;
+
+    #[test]
+    fn rejects_path_traversal_in_switch_and_rename() {
+        let dir = tempdir().unwrap();
+        let outside = dir.path().join("escape.json");
+        std::fs::write(
+            &outside,
+            r#"{"name":"Escape","created_at_utc":"2026-12-27T00:00:00Z","updated_at_utc":"2026-12-27T00:00:00Z","cards":[],"edges":[]}"#,
+        )
+        .unwrap();
+
+        let mut wf = AddFlowWorkflow::new();
+        wf.set_cwd(dir.path());
+        wf.add_condition_card("echo ok", CardPayloadKind::Program);
+        let current = wf.current_flow_filename.clone().unwrap();
+
+        assert!(!wf.switch_to_flow("../escape.json"));
+        assert!(!wf.switch_to_flow("sub/flow.json"));
+        assert!(!wf.switch_to_flow("..\\escape.json"));
+        assert!(!wf.switch_to_flow("bad\0.json"));
+        assert!(outside.exists());
+
+        assert!(wf.rename_flow(&current, "../escape.json").is_none());
+        assert!(wf.rename_flow(&current, "sub/new.json").is_none());
+        assert!(wf.rename_flow(&current, "a\\b.json").is_none());
+        assert!(wf.rename_flow("../escape.json", "safe.json").is_none());
+    }
+
+    #[test]
+    fn refresh_saved_flows_does_not_delete_empty_json_files() {
+        let dir = tempdir().unwrap();
+        let flows_dir = dir.path().join("flows");
+        std::fs::create_dir_all(&flows_dir).unwrap();
+        let empty = flows_dir.join("empty_keep.json");
+        std::fs::write(
+            &empty,
+            r#"{"name":"Empty","created_at_utc":"2026-12-27T00:00:00Z","updated_at_utc":"2026-12-27T00:00:00Z","cards":[],"edges":[]}"#,
+        )
+        .unwrap();
+
+        let mut wf = AddFlowWorkflow::new();
+        wf.set_cwd(dir.path());
+        assert!(empty.exists(), "refresh_saved_flows must not silently delete empty flows");
+        assert!(wf.saved_flows.is_empty());
     }
 }

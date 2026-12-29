@@ -22,6 +22,7 @@ use crate::plugins::SidebarHost;
 use crate::session::SessionManager;
 use crate::state::load_state;
 
+pub use editor::diff::diff_temp_dir;
 pub use labels::routing::ViewportClass;
 pub use panes::TabClickAction;
 pub use types::{

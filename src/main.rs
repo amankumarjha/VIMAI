@@ -15,8 +15,59 @@ use std::{
     time::Duration,
 };
 
-use vimai::app::VimaiApp;
+use vimai::app::{diff_temp_dir, VimaiApp};
 use vimai::pid::{kill_existing_vimai_instances, remove_pid_file};
+
+fn restore_terminal() {
+    let _ = disable_raw_mode();
+    let mut out = stdout();
+    let _ = execute!(
+        out,
+        LeaveAlternateScreen,
+        DisableMouseCapture,
+        SetCursorStyle::DefaultUserShape,
+        Show
+    );
+    let _ = out.flush();
+}
+
+fn cleanup_pid_temp_dirs() {
+    let preview_dir = std::env::temp_dir()
+        .join("vimai_preview")
+        .join(format!("pid_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(preview_dir);
+    let _ = std::fs::remove_dir_all(diff_temp_dir());
+}
+
+struct TerminalGuard {
+    active: bool,
+}
+
+impl TerminalGuard {
+    fn activate() -> Self {
+        let prev_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            restore_terminal();
+            cleanup_pid_temp_dirs();
+            prev_hook(info);
+        }));
+        Self { active: true }
+    }
+
+    fn restore(&mut self) {
+        if self.active {
+            self.active = false;
+            restore_terminal();
+        }
+    }
+}
+
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        self.restore();
+        cleanup_pid_temp_dirs();
+    }
+}
 
 fn main() -> Result<()> {
     let cwd = env::current_dir()?;
@@ -93,6 +144,7 @@ fn main() -> Result<()> {
     };
 
     enable_raw_mode()?;
+    let mut terminal_guard = TerminalGuard::activate();
     let mut out = stdout();
     execute!(
         out,
@@ -105,22 +157,11 @@ fn main() -> Result<()> {
     let mut terminal = Terminal::new(backend)?;
 
     let app_res = run_app(&mut terminal, &cwd, &args);
-
-    disable_raw_mode()?;
-    execute!(
-        terminal.backend_mut(),
-        LeaveAlternateScreen,
-        DisableMouseCapture,
-        SetCursorStyle::DefaultUserShape,
-        Show
-    )?;
-    terminal.show_cursor()?;
+    drop(terminal);
+    terminal_guard.restore();
 
     remove_pid_file(&cwd);
-    let preview_dir = std::env::temp_dir()
-        .join("vimai_preview")
-        .join(format!("pid_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(preview_dir);
+    cleanup_pid_temp_dirs();
 
     if let Err(err) = app_res {
         eprintln!("VIMAI terminated with error: {:?}", err);

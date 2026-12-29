@@ -1,4 +1,8 @@
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 use walkdir::WalkDir;
 
 /// Standard workspace directory names skipped during file traversal and search.
@@ -46,4 +50,45 @@ pub fn filter_case_insensitive_contains(items: &[String], query: &str) -> Vec<St
         .filter(|item| item.to_lowercase().contains(&trimmed))
         .cloned()
         .collect()
+}
+
+/// Atomically writes `bytes` to `path` via a temp file in the same directory, `sync_all`, and `rename`.
+pub fn write_file_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let orig_perms = fs::metadata(path).ok().map(|m| m.permissions());
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("tmp");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_path = parent.join(format!(
+        ".{}.vimai.{}.{}.tmp",
+        file_name,
+        std::process::id(),
+        nanos
+    ));
+
+    let write_res = (|| -> std::io::Result<()> {
+        let mut opts = fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        let mut f = opts.open(&tmp_path)?;
+        if let Some(perms) = orig_perms {
+            let _ = f.set_permissions(perms);
+        }
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    if let Err(err) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    Ok(())
 }

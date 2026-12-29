@@ -10,4 +10,4 @@ temp
 *.tmp
 .gitconfig
 flows/
-flowgraph/
+/flowgraph/

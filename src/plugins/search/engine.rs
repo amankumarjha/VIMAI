@@ -1,11 +1,10 @@
 use std::{
     collections::HashSet,
     fs,
-    io::Write,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
-use crate::shared::walk_workspace_files;
+use crate::shared::{walk_workspace_files, write_file_atomic};
 
 use super::SearchResult;
 
@@ -32,39 +31,6 @@ fn build_search_regex_for(
     let mut builder = regex::RegexBuilder::new(&regex_pattern);
     builder.case_insensitive(case_insensitive);
     builder.build().ok()
-}
-
-pub(super) fn write_file_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    let orig_perms = fs::metadata(path).ok().map(|m| m.permissions());
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("tmp");
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let tmp_path = parent.join(format!(".{}.vimai.{}.{}.tmp", file_name, std::process::id(), nanos));
-
-    let write_res = (|| -> std::io::Result<()> {
-        let mut f = fs::File::create(&tmp_path)?;
-        if let Some(perms) = orig_perms {
-            let _ = f.set_permissions(perms);
-        }
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        Ok(())
-    })();
-    if let Err(err) = write_res {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-    if let Err(err) = fs::rename(&tmp_path, path) {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-    Ok(())
 }
 
 pub(super) fn run_search_in_roots(

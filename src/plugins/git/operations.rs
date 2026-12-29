@@ -221,7 +221,32 @@ fn format_git_stderr_result(
     }
 }
 
+fn validate_branch_name(cwd: &Path, branch: &str) -> Result<(), String> {
+    if branch.is_empty() || branch.trim().is_empty() {
+        return Err("Branch name cannot be empty".to_string());
+    }
+    if branch.starts_with('-') || branch.contains('\0') {
+        return Err(format!("Invalid branch name '{}'", branch));
+    }
+    let out = Command::new("git")
+        .args(["check-ref-format", "--branch", branch])
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| format!("Failed to validate branch name '{}': {}", branch, e))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() {
+            format!("Invalid branch name '{}'", branch)
+        } else {
+            err
+        })
+    }
+}
+
 pub fn run_git_checkout(cwd: &Path, branch: &str) -> Result<String, String> {
+    validate_branch_name(cwd, branch)?;
     let out = Command::new("git")
         .args(["checkout", branch])
         .current_dir(cwd)
@@ -234,6 +259,7 @@ pub fn run_git_checkout(cwd: &Path, branch: &str) -> Result<String, String> {
 }
 
 pub fn run_git_checkout_new_branch(cwd: &Path, new_branch: &str) -> Result<String, String> {
+    validate_branch_name(cwd, new_branch)?;
     let out = Command::new("git")
         .args(["checkout", "-b", new_branch])
         .current_dir(cwd)
@@ -260,6 +286,7 @@ pub fn run_git_push(cwd: &Path) -> Result<String, String> {
                 let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
                 if err.contains("has no upstream branch") || err.contains("--set-upstream") {
                     let current_branch = query_current_branch(cwd);
+                    validate_branch_name(cwd, &current_branch)?;
                     let out2 = Command::new("git")
                         .args(["push", "--set-upstream", "origin", &current_branch])
                         .current_dir(cwd)
@@ -280,5 +307,23 @@ pub fn run_git_push(cwd: &Path) -> Result<String, String> {
             }
         }
         Err(e) => Err(e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn validate_branch_name_rejects_option_injection_and_invalid_refs() {
+        let dir = tempdir().unwrap();
+        assert!(validate_branch_name(dir.path(), "feature/ui").is_ok());
+        assert!(validate_branch_name(dir.path(), "release-1.0").is_ok());
+        assert!(validate_branch_name(dir.path(), "").is_err());
+        assert!(validate_branch_name(dir.path(), "-b").is_err());
+        assert!(validate_branch_name(dir.path(), "--orphan").is_err());
+        assert!(validate_branch_name(dir.path(), "a..b").is_err());
+        assert!(validate_branch_name(dir.path(), "bad\0name").is_err());
     }
 }

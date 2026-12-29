@@ -9,7 +9,21 @@ use std::{
         Arc,
     },
     thread,
+    time::{Duration, Instant},
 };
+
+const CHILD_REAP_TIMEOUT: Duration = Duration::from_millis(500);
+
+fn reap_child_bounded(child: &mut (dyn portable_pty::Child + Send + Sync)) {
+    let deadline = Instant::now() + CHILD_REAP_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) | Err(_) => return,
+            Ok(None) if Instant::now() >= deadline => return,
+            Ok(None) => thread::sleep(Duration::from_millis(5)),
+        }
+    }
+}
 
 pub const DEFAULT_ROWS: u16 = 24;
 pub const DEFAULT_COLS: u16 = 80;
@@ -210,7 +224,18 @@ impl PaneSession {
     pub fn kill(&mut self) -> Result<()> {
         self.is_alive.store(false, Ordering::SeqCst);
         let _ = self.child.kill();
+        reap_child_bounded(&mut *self.child);
         Ok(())
+    }
+}
+
+impl Drop for PaneSession {
+    fn drop(&mut self) {
+        self.is_alive.store(false, Ordering::SeqCst);
+        if matches!(self.child.try_wait(), Ok(None)) {
+            let _ = self.child.kill();
+            reap_child_bounded(&mut *self.child);
+        }
     }
 }
 

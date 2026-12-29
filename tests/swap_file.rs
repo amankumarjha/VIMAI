@@ -1,6 +1,8 @@
 use std::fs;
 use tempfile::tempdir;
-use vimai::swap_file::{find_swap_files, process_swap_files};
+use vimai::swap_file::{
+    find_swap_files, is_any_swap_file, is_swap_file_for_target, process_swap_files,
+};
 
 #[test]
 fn find_swap_files_detects_swp_file() {
@@ -127,5 +129,60 @@ fn clean_blank_swap_files_removes_stale_and_temp_files() {
 
     assert!(!swp.exists(), "Swap file should be removed");
     assert!(!tmp.exists(), "Viminfo tmp file should be removed");
+}
+
+#[test]
+fn is_any_swap_file_rejects_source_and_artifact_extensions() {
+    assert!(!is_any_swap_file("foo.swift"));
+    assert!(!is_any_swap_file("my.switch"));
+    assert!(!is_any_swap_file("app.swagger"));
+    assert!(!is_any_swap_file("bundle.swc"));
+    assert!(!is_any_swap_file("icon.svg"));
+    assert!(!is_any_swap_file(".swc"));
+    assert!(!is_any_swap_file("main.rs.swp.bak"));
+    assert!(!is_any_swap_file(".main.rs.swz"));
+
+    assert!(is_any_swap_file(".main.rs.swp"));
+    assert!(is_any_swap_file(".main.rs.swo"));
+    assert!(is_any_swap_file(".main.rs.swn"));
+    assert!(is_any_swap_file(".main.rs.swa"));
+    assert!(is_any_swap_file(".main.rs.swc"));
+    assert!(is_any_swap_file("%home%user%main.rs.swp"));
+    assert!(is_any_swap_file(".swp"));
+}
+
+#[test]
+fn is_swap_file_for_target_requires_exact_match() {
+    let target = std::path::Path::new("/tmp/project/main.rs");
+    assert!(is_swap_file_for_target(".main.rs.swp", target));
+    assert!(is_swap_file_for_target(".main.rs.swo", target));
+    assert!(is_swap_file_for_target("%tmp%project%main.rs.swp", target));
+
+    assert!(!is_swap_file_for_target(".domain.rs.swp", target));
+    assert!(!is_swap_file_for_target(".main.rs.bak.swp", target));
+    assert!(!is_swap_file_for_target("%other%project%main.rs.swp", target));
+    assert!(!is_swap_file_for_target(".main.py.swp", target));
+    assert!(!is_swap_file_for_target(".main.rs.swp", std::path::Path::new("/")));
+}
+
+#[test]
+fn find_swap_files_in_swap_dir_only_returns_matching_target() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().join("main.rs");
+    fs::write(&target, "fn main() {}").unwrap();
+
+    let swap_dir = dir.path().join(".vim/swap");
+    fs::create_dir_all(&swap_dir).unwrap();
+    let expected = swap_dir.join(format!("{}.swp", target.to_string_lossy().replace('/', "%")));
+    let unrelated = swap_dir.join(".other.rs.swp");
+    let unrelated_same_name = swap_dir.join("%elsewhere%main.rs.swp");
+    let swift_file = swap_dir.join("View.swift");
+    fs::write(&expected, "b0VIM").unwrap();
+    fs::write(&unrelated, "b0VIM").unwrap();
+    fs::write(&unrelated_same_name, "b0VIM").unwrap();
+    fs::write(&swift_file, "struct View {}").unwrap();
+
+    let found = find_swap_files(&target, dir.path());
+    assert_eq!(found, vec![expected]);
 }
 

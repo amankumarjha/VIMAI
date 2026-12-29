@@ -1,24 +1,156 @@
+use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
-fn format_command_output(output: &Output, label: &str) -> Result<String, String> {
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let combined = match (stdout.is_empty(), stderr.is_empty()) {
-        (false, false) => format!("{}\n{}", stdout, stderr),
-        (false, true) => stdout,
-        (true, false) => stderr,
+const DEFAULT_FLOW_COMMAND_TIMEOUT_SECS: u64 = 60;
+const MAX_FLOW_OUTPUT_BYTES: usize = 1024 * 1024;
+const READER_JOIN_GRACE: Duration = Duration::from_millis(500);
+
+struct LimitedOutput {
+    status: Option<ExitStatus>,
+    stdout: String,
+    stderr: String,
+    timed_out: bool,
+}
+
+fn configured_flow_timeout() -> Duration {
+    let secs = std::env::var("VIMAI_FLOW_TIMEOUT_SECS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(|s| s.clamp(1, 600))
+        .unwrap_or(DEFAULT_FLOW_COMMAND_TIMEOUT_SECS);
+    Duration::from_secs(secs)
+}
+
+fn spawn_bounded_reader<R: Read + Send + 'static>(
+    mut reader: R,
+    max_bytes: usize,
+) -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut collected = Vec::new();
+        let mut truncated = false;
+        let mut buf = [0u8; 8192];
+        while let Ok(n) = reader.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            if collected.len() < max_bytes {
+                let remaining = max_bytes - collected.len();
+                let take = remaining.min(n);
+                collected.extend_from_slice(&buf[..take]);
+                if take < n {
+                    truncated = true;
+                }
+            } else {
+                truncated = true;
+            }
+        }
+        let mut text = String::from_utf8_lossy(&collected).trim().to_string();
+        if truncated {
+            text.push_str(&format!("\n... [output truncated at {} bytes]", max_bytes));
+        }
+        let _ = tx.send(text);
+    });
+    rx
+}
+
+fn run_command_with_limits(
+    cmd: &mut Command,
+    timeout: Duration,
+    max_bytes: usize,
+) -> std::io::Result<LimitedOutput> {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+
+    let mut child = cmd.spawn()?;
+    let stdout_rx = child
+        .stdout
+        .take()
+        .map(|r| spawn_bounded_reader(r, max_bytes));
+    let stderr_rx = child
+        .stderr
+        .take()
+        .map(|r| spawn_bounded_reader(r, max_bytes));
+
+    let start = Instant::now();
+    let (status, timed_out) = loop {
+        match child.try_wait()? {
+            Some(status) => break (Some(status), false),
+            None if start.elapsed() >= timeout => {
+                #[cfg(unix)]
+                {
+                    let _ = Command::new("kill")
+                        .args(["-9", &format!("-{}", child.id())])
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                break (None, true);
+            }
+            None => thread::sleep(Duration::from_millis(20)),
+        }
+    };
+
+    let stdout = stdout_rx
+        .and_then(|rx| rx.recv_timeout(READER_JOIN_GRACE).ok())
+        .unwrap_or_default();
+    let stderr = stderr_rx
+        .and_then(|rx| rx.recv_timeout(READER_JOIN_GRACE).ok())
+        .unwrap_or_default();
+
+    Ok(LimitedOutput {
+        status,
+        stdout,
+        stderr,
+        timed_out,
+    })
+}
+
+fn format_command_output(output: &LimitedOutput, label: &str, timeout: Duration) -> Result<String, String> {
+    let combined = match (output.stdout.is_empty(), output.stderr.is_empty()) {
+        (false, false) => format!("{}\n{}", output.stdout, output.stderr),
+        (false, true) => output.stdout.clone(),
+        (true, false) => output.stderr.clone(),
         (true, true) => String::new(),
     };
 
-    if output.status.success() {
+    if output.timed_out {
+        return Err(if combined.is_empty() {
+            format!("`{}` timed out after {}s", label, timeout.as_secs().max(1))
+        } else {
+            format!(
+                "`{}` timed out after {}s\n{}",
+                label,
+                timeout.as_secs().max(1),
+                combined
+            )
+        });
+    }
+
+    let Some(status) = output.status else {
+        return Err(format!("`{}` exited without status", label));
+    };
+
+    if status.success() {
         Ok(if combined.is_empty() {
             "Execution finished successfully (exit 0)".to_string()
         } else {
             combined
         })
     } else if combined.is_empty() {
-        Err(format!("`{}` failed with exit code {:?}", label, output.status.code()))
+        Err(format!("`{}` failed with exit code {:?}", label, status.code()))
     } else {
         Err(combined)
     }
@@ -33,6 +165,15 @@ pub(super) fn execute_terminal_command_in(
     command: &str,
     cwd: Option<&Path>,
 ) -> Result<String, String> {
+    execute_terminal_command_with_limits(command, cwd, configured_flow_timeout(), MAX_FLOW_OUTPUT_BYTES)
+}
+
+fn execute_terminal_command_with_limits(
+    command: &str,
+    cwd: Option<&Path>,
+    timeout: Duration,
+    max_bytes: usize,
+) -> Result<String, String> {
     let trimmed = command.trim();
     if trimmed.is_empty() {
         return Ok("Execution completed (empty command, exit 0)".to_string());
@@ -44,10 +185,9 @@ pub(super) fn execute_terminal_command_in(
         cmd.current_dir(dir);
     }
 
-    let output = cmd
-        .output()
+    let output = run_command_with_limits(&mut cmd, timeout, max_bytes)
         .map_err(|e| format!("Failed to execute command `{}`: {}", trimmed, e))?;
-    format_command_output(&output, trimmed)
+    format_command_output(&output, trimmed, timeout)
 }
 
 fn try_run_file_bins(
@@ -56,6 +196,7 @@ fn try_run_file_bins(
     use_subcommands: bool,
     cwd: Option<&Path>,
 ) -> Option<Result<String, String>> {
+    let timeout = configured_flow_timeout();
     for &bin in bins {
         let mut cmd = Command::new(bin);
         if let Some(dir) = cwd {
@@ -68,8 +209,8 @@ fn try_run_file_bins(
         } else {
             cmd.arg(file);
         }
-        if let Ok(out) = cmd.output() {
-            return Some(format_command_output(&out, file));
+        if let Ok(out) = run_command_with_limits(&mut cmd, timeout, MAX_FLOW_OUTPUT_BYTES) {
+            return Some(format_command_output(&out, file, timeout));
         }
     }
     None
@@ -162,4 +303,37 @@ pub fn evaluate_condition_truthiness(output: &str) -> bool {
         return true;
     }
     !output.trim().is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_times_out_cleanly() {
+        let err = execute_terminal_command_with_limits(
+            "sleep 10",
+            None,
+            Duration::from_millis(200),
+            1024,
+        )
+        .unwrap_err();
+        assert!(err.contains("timed out"), "Expected timeout error, got: {}", err);
+    }
+
+    #[test]
+    fn command_output_is_bounded() {
+        let out = execute_terminal_command_with_limits(
+            "printf '%0.sA' $(seq 1 1024)",
+            None,
+            Duration::from_secs(5),
+            128,
+        )
+        .unwrap();
+        assert!(
+            out.contains("[output truncated at 128 bytes]"),
+            "Expected truncation notice, got len={}",
+            out.len()
+        );
+    }
 }
