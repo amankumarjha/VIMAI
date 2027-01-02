@@ -5,7 +5,7 @@ use tempfile::tempdir;
 use vimai::agents::{list_agents, list_skills, run_subagent};
 use vimai::config::Config;
 use vimai::hooks::{run_hook_event, run_post_prompt_hooks_sync, HookContext, HookEvent};
-use vimai::mcp_config::{call_mcp_tool_with_hooks, list_mcp_tools};
+use vimai::mcp_config::{call_mcp_tool_with_hooks, list_mcp_tools, load_mcp_servers};
 use vimai::plugins::aicoder::{AiCoderPlugin, AiCoderSection};
 use vimai::plugins::{SidebarCommand, SidebarPlugin};
 
@@ -211,4 +211,18 @@ for line in sys.stdin:
     assert_eq!(res["echoed"]["msg"], "hi");
     assert_eq!(res["echoed"]["hooked"], true);
     assert_eq!(fs::read_to_string(root.join("mcp_post.txt")).unwrap(), "mcp_post");
+}
+
+#[test]
+fn repo_mcp_json_configures_playwright_and_context7() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let servers = load_mcp_servers(root);
+
+    let playwright = servers.get("playwright").expect("playwright MCP server missing");
+    assert_eq!(playwright.command, "npx");
+    assert_eq!(playwright.args, vec!["-y", "@playwright/mcp@latest", "--headless"]);
+
+    let context7 = servers.get("context7").expect("context7 MCP server missing");
+    assert_eq!(context7.command, "npx");
+    assert_eq!(context7.args, vec!["-y", "@upstash/context7-mcp@latest"]);
 }

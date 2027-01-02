@@ -134,9 +134,9 @@ The `Makefile` automatically detects **Podman** (preferred on Linux, adding `--u
 
 [Dockerfile](Dockerfile) has 4 stages:
 1. `base` (`rust:slim`): System build/runtime deps (`git`, `vim`, `procps`, `curl`, `less`, `python3`) and pre-cached Cargo dependencies.
-2. `dev`: Installs `cargo-watch`, `nodejs`, `npm`, `@fission-ai/openspec`, and `@playwright/mcp`, and defines a live-reload `CMD` watching `src`, `vimai.toml`, and `Cargo.toml`.
+2. `dev`: Installs `cargo-watch`, `nodejs`, `npm`, `uv`/`uvx`, `@playwright/mcp`, `@upstash/context7-mcp`, and `specify-cli` (`github/spec-kit`), and defines a live-reload `CMD` watching `src`, `vimai.toml`, and `Cargo.toml`.
 3. `builder`: Copies `src/`, `tests/`, and `prompt.md` and builds the release binary.
-4. `prod` (`debian:trixie-slim`): Installs runtime tools (including `bash`, `util-linux`, `nodejs`, `npm`, `@fission-ai/openspec`, `@playwright/mcp`, and Chromium when `INSTALL_PLAYWRIGHT_BROWSERS=1`), copies the release binary to `/usr/local/bin/vimai`, copies `vimai.toml` and `prompt.md` into `/usr/local/share/vimai/`, `/etc/vimai/`, and `/tmp/vimai-home/.vimai/`, and runs `vimai` as system user `vimai`.
+4. `prod` (`debian:trixie-slim`): Installs runtime tools (including `bash`, `util-linux`, `nodejs`, `npm`, `uv`/`uvx`, `@playwright/mcp`, `@upstash/context7-mcp`, `specify-cli` from `github/spec-kit`, and Chromium when `INSTALL_PLAYWRIGHT_BROWSERS=1`), copies the release binary to `/usr/local/bin/vimai`, copies `vimai.toml` and `prompt.md` into `/usr/local/share/vimai/`, `/etc/vimai/`, and `/tmp/vimai-home/.vimai/`, and runs `vimai` as system user `vimai`.
 
 ### Running Modes
 
@@ -232,13 +232,13 @@ Press `1`–`9` (or click / `Enter`) to run layout actions:
 9. `Reset Layout` (`Alt+r`)
 
 ### 7. Command Palette (`command_palette`) — `Alt+P` / `Ctrl+Shift+P`
-Central launcher exposing 29 commands:
+Central launcher exposing 30 commands:
 - Open File, Open Dir, Add Folder to Workspace, Remove Folder from Workspace, Open Workspace, Open New Window
 - Rename File, Rename Folder, New File, New Folder, Delete, Restore Deleted
 - Save Workspace (prompts for workspace name)
 - Accessibility Help & WCAG Guide (`F1`), Toggle Accessibility Mode, Toggle High Contrast (WCAG AAA), Toggle Screen Reader Mode
 - Open Flow Graph / DAG *(loads or generates `flowgraph/graph.json` and opens `FlowGraph` mode)*
-- One-click terminal launchers: OpenSpec (`Init`, `List`, `Validate`), Playwright MCP (`Start`, also configured in `.mcp.json`), and Ponytail (`Install` skill via `npx`)
+- One-click terminal launchers: Spec Kit (`Init`, `Check`, `List Integrations` via `uvx` from `github/spec-kit`), Playwright MCP (`Start`, also configured in `.mcp.json`), Context7 MCP (`Start`, also configured in `.mcp.json`), and Ponytail (`Install` skill via `npx`)
 - Flow Graph: `Open Canvas`, `Rebuild`, and `Serve HTML` (`127.0.0.1:8765`, serving `flowgraph/graph.json` + standalone `flowgraph/index.html`, auto-updated via `[hooks].post_prompt = ["builtin:flowgraph"]` after AI Coder prompts)
 - Claude-compatible extensions: `Agents: List` (built-in + `.claude/agents/*.md`), `Skills: List` (`.claude/skills/` & `.agents/skills/`), and `MCP: List Servers` (`.mcp.json`), displayed in the status bar
 
@@ -304,7 +304,7 @@ Implemented in [src/flowgraph/mod.rs](src/flowgraph/mod.rs) and [src/flowgraph/h
 
 - **Agents & Skills** ([src/agents.rs](src/agents.rs)): Discovers built-in agents (`explore`, `reviewer`, `tester`) plus custom frontmatter markdown definitions under `.claude/agents/*.md` (repo includes [.claude/agents/reviewer.md](.claude/agents/reviewer.md)), and skills under `.claude/skills/*/SKILL.md` and `.agents/skills/*/SKILL.md`. `run_subagent` wraps execution in `SubagentStart` / `SubagentStop` hooks (currently formats a structured stub output rather than calling an LLM).
 - **Hooks** ([src/hooks.rs](src/hooks.rs), [src/hooks/runner.rs](src/hooks/runner.rs)): Loads `.claude/settings.json` and `.claude/settings.local.json` for `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`, and `SubagentStop`. Supports `builtin:flowgraph`, regex/pipe `matcher` filters, exit code `2` or JSON deny/block responses, `updatedInput`, and `additionalContext`. The repo's [.claude/settings.json](.claude/settings.json) invokes `vimai --flowgraph` (falling back to `./target/release/vimai` or `./target/debug/vimai`) on `PostToolUse` (`Edit|Write|MultiEdit`) and `Stop`.
-- **MCP Client** ([src/mcp_config.rs](src/mcp_config.rs), [.mcp.json](.mcp.json)): Reads `mcpServers` from `.mcp.json` and provides stdio JSON-RPC helpers with a 30s request timeout (`list_mcp_tools`, `call_mcp_tool_with_hooks` wrapped in `PreToolUse`/`PostToolUse` hooks). The shipped `.mcp.json` configures `@playwright/mcp@latest --headless`.
+- **MCP Client** ([src/mcp_config.rs](src/mcp_config.rs), [.mcp.json](.mcp.json)): Reads `mcpServers` from `.mcp.json` and provides stdio JSON-RPC helpers with a 30s request timeout (`list_mcp_tools`, `call_mcp_tool_with_hooks` wrapped in `PreToolUse`/`PostToolUse` hooks). The shipped `.mcp.json` configures `@playwright/mcp@latest --headless` and `@upstash/context7-mcp@latest` (uses `CONTEXT7_API_KEY` from the environment if set).
 
 ---
 
@@ -511,7 +511,7 @@ VIMAI/
 │   └── plugins/
 │       ├── mod.rs, host.rs, file_search.rs, layout.rs
 │       ├── aicoder/            # add_feature/, custom_flow/, openai/, prompts, render
-│       ├── command_palette/    # 29-item command runner
+│       ├── command_palette/    # 30-item command runner
 │       ├── explorer/           # Inotify tree, git status colors, multi-select, diff
 │       ├── git/                # Multi-repo git ops + optional curl AI commit
 │       └── search/             # Literal search & replace across roots

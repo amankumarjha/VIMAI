@@ -8,6 +8,7 @@ VOLUME_SUFFIX     := $(if $(filter 1,$(IS_PODMAN)),:z,)
 # Disable SELinux container confinement on Podman so $(HOME) can be mounted without relabeling host files (:z).
 SECURITY_OPT_FLAG := $(if $(filter 1,$(IS_PODMAN)),--security-opt label=disable,)
 HOST_HOME_ENV     := $(if $(HOME),-e VIMAI_HOST_HOME="$(HOME)",)
+CONTEXT7_KEY_ENV  := $(if $(CONTEXT7_API_KEY),-e CONTEXT7_API_KEY="$(CONTEXT7_API_KEY)",)
 HOST_HOME_MOUNT   := $(if $(and $(HOME),$(filter-out $(CURDIR),$(HOME))),-v "$(HOME):$(HOME)",)
 PROD_IMAGE        := vimai:prod
 PROD_CONTAINER    := vimai-prod
@@ -32,6 +33,7 @@ prod:
 		-e OPENAI_BASE_URL=$${OPENAI_BASE_URL:-} \
 		-e OPENAI_MODEL=$${OPENAI_MODEL:-} \
 		-e OPENAI_MODEL_PROVIDER=$${OPENAI_MODEL_PROVIDER:-} \
+		$(CONTEXT7_KEY_ENV) \
 		-e VIMAI_WORKSPACE_NAME=$(notdir $(CURDIR)) \
 		$(HOST_HOME_MOUNT) \
 		-v $(CURDIR):$(CURDIR)$(VOLUME_SUFFIX) \

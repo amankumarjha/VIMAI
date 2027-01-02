@@ -34,10 +34,15 @@ RUN mkdir -p src \
 # ── Stage 2: Dev (live-reload via cargo-watch) ────────────────────────────────
 FROM base AS dev
 
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+
 RUN cargo install cargo-watch \
     && apt-get update \
     && apt-get install -y --no-install-recommends nodejs npm \
-    && npm install -g @fission-ai/openspec @playwright/mcp \
+    && npm install -g @playwright/mcp @upstash/context7-mcp \
+    && UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin \
+        uv tool install specify-cli --from git+https://github.com/github/spec-kit.git \
+    && chmod -R a+rX /opt/uv \
     && rm -rf /var/lib/apt/lists/*
 
 # Source is bind-mounted at runtime; this CMD is the entrypoint for `make dev`
@@ -64,6 +69,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     VIMINIT="set autoread | set viminfo='100,<50,s10,h,n/tmp/vimai-home/.viminfo"
 
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
@@ -78,7 +85,10 @@ RUN apt-get update \
         nodejs \
         npm \
         util-linux \
-    && npm install -g @fission-ai/openspec @playwright/mcp \
+    && npm install -g @playwright/mcp @upstash/context7-mcp \
+    && UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin \
+        uv tool install specify-cli --from git+https://github.com/github/spec-kit.git \
+    && chmod -R a+rX /opt/uv \
     && if [ "$INSTALL_PLAYWRIGHT_BROWSERS" = "1" ]; then \
         mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" \
         && npx --yes playwright install --with-deps chromium \
